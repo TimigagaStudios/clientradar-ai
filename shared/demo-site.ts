@@ -111,6 +111,7 @@ function readContent(content: any) {
     city: String(content?.city || ''),
     level,
     multi: level === 'ultra',
+    beautyVisit: content?.experience === 'beauty-visit-v1' && level === 'ultra' && kind === 'booking',
     motion: true,
     rich: level !== 'mid',
     hero: content?.hero || {},
@@ -201,6 +202,7 @@ function pageList(model: Model): SitePage[] {
     { key: 'about', file: 'about.html', label: 'About' },
     { key: 'services', file: 'services.html', label: 'Services' },
     ...(model.showcase.length ? [{ key: 'showcase', file: 'showcase.html', label: SHOWCASE[model.kind].nav }] : []),
+    ...(model.beautyVisit && model.showcase.length ? [{ key: 'visit', file: 'visit.html', label: 'Plan a visit' }] : []),
     ...(model.faq.length ? [{ key: 'faq', file: 'faq.html', label: 'FAQ' }] : []),
     { key: 'contact', file: 'contact.html', label: 'Contact' },
   ];
@@ -238,10 +240,10 @@ function facts(model: Model) {
 }
 
 function enquiryForm(title: string, button: string, extra: string, id = '') {
-  const extraField = extra === 'date' ? '<label>Preferred date<input type="date" name="date"></label>'
-    : extra === 'guests' ? '<label>Guests<input type="number" name="guests" min="1" max="30" value="2"></label>'
-    : extra === 'message' ? '<label>Message<textarea name="message" rows="3" placeholder="How can we help?"></textarea></label>' : '';
-  return `<form class="card form" data-demo-form${id ? ` id="${id}"` : ''}><h3 data-form-title>${esc(title)}</h3><p class="choice" data-choice hidden></p><label>Name<input type="text" name="name" autocomplete="name" required></label><label>Phone or email<input type="text" name="contact" required></label>${extraField}<button class="btn" type="submit">${esc(button)}</button><p class="notice" data-notice hidden>Demo form: nothing was sent. On the live site this goes straight to the business.</p></form>`;
+  const extraField = extra === 'date' ? '<label>Preferred date<input disabled type="date" name="date"></label>'
+    : extra === 'guests' ? '<label>Guests<input disabled type="number" name="guests" min="1" max="30" value="2"></label>'
+    : extra === 'message' ? '<label>Message<textarea disabled name="message" rows="3" placeholder="How can we help?"></textarea></label>' : '';
+  return `<form class="card form" data-demo-form${id ? ` id="${id}"` : ''}><h3 data-form-title>${esc(title)}</h3><p>Demo only: do not enter personal information. Nothing is sent.</p><p class="choice" data-choice hidden></p><label>Name<input disabled type="text" name="name" autocomplete="name" required></label><label>Phone or email<input disabled type="text" name="contact" required></label>${extraField}<button disabled class="btn" type="submit">${esc(button)}</button><p class="notice" data-notice hidden>Demo form: nothing was sent. A real form requires approval and setup.</p></form>`;
 }
 
 // The business name inside the main headline is picked out in the accent colour.
@@ -346,6 +348,12 @@ function showcaseSection(model: Model) {
   return `<section class="sec showcase" id="showcase"><div class="wrap">${head(model, text.nav, model.showcaseTitle)}<p class="sample">Sample content: replace with the real ${esc(text.nav.toLowerCase())} before launch.</p><div class="sc-grid">${cards}</div><div class="sc-form">${enquiryForm(text.formTitle, text.formButton, text.extra, 'showcase-form')}</div></div></section>`;
 }
 
+// Concept only: no real appointments, customer data, availability, pricing or payment.
+function beautyVisitSection(model: Model) {
+  const options = model.showcase.map((item, index) => `<option value="${index}">${esc(item.title)}</option>`).join('');
+  return `<section class="sec visit" id="visit"><div class="wrap"><div class="visit-intro"><p class="eyebrow">An illustrative experience</p><h2>Explore a sample visit</h2><p>Choose an example service and a preferred date to see how a future booking journey could work. Services and dates are not confirmed.</p></div><div class="visit-grid"><div class="card visit-guide"><p class="eyebrow">Your visit, in three steps</p><ol><li>Explore the example services.</li><li>Choose a preferred date.</li><li>Review the sample plan.</li></ol><p>No availability is checked and no booking is made. Do not enter personal or health information.</p></div><div class="card form visit-form" data-visit-planner><h3>Try the sample planner</h3><label>Example service<select name="service" required><option value="">Choose an example</option>${options}</select></label><label>Preferred date (optional)<input type="date" name="date"></label><button class="btn" type="button" data-visit-review>Review sample plan</button><p class="visit-result" data-visit-result role="status" aria-live="polite" hidden></p></div></div></div></section>`;
+}
+
 function faqSection(model: Model) {
   if (!model.faq.length) return '';
   return `<section class="sec faq" id="faq"><div class="wrap narrow">${head(model, 'FAQ', 'Common questions')}${model.faq.map((item, index) => `<details class="card rv"${index === 0 ? ' open' : ''}><summary>${esc(item.question)}</summary><p>${esc(item.answer)}</p></details>`).join('')}</div></section>`;
@@ -405,7 +413,8 @@ function pageBody(model: Model, key: string) {
   }
   if (key === 'about') return title(model.name, model.about.title || 'About us') + aboutSection(model) + processSection(model) + closingSection(model, false);
   if (key === 'services') return title(model.category || 'Services', 'Services') + servicesSection(model) + highlightsSection(model) + closingSection(model, false);
-  if (key === 'showcase') return title(model.name, SHOWCASE[model.kind].nav) + showcaseSection(model);
+  if (key === 'showcase') return title(model.name, SHOWCASE[model.kind].nav) + showcaseSection(model) + (model.beautyVisit && model.showcase.length ? `<section class="sec"><div class="wrap"><a class="btn" ${link(model, 'visit')}>Explore a sample visit${ICON.arrow}</a></div></section>` : '');
+  if (key === 'visit' && model.beautyVisit && model.showcase.length) return title(model.name, 'Plan a visit') + beautyVisitSection(model);
   if (key === 'faq') return title(model.name, 'Questions and answers') + faqSection(model) + closingSection(model, false);
   if (key === 'contact') return title(model.name, 'Contact') + closingSection(model, true);
   const home = model.order[0] === 'services' || model.order[0] === 'highlights'
@@ -619,9 +628,10 @@ p{margin:0}
 .tag{font-size:.76rem;letter-spacing:.14em;text-transform:uppercase;color:var(--accent)!important;font-weight:600;margin:0!important}
 .sc-form{max-width:560px;margin:40px ${centered ? 'auto' : '0'} 0}
 .form{display:grid;gap:14px}.form label{display:grid;gap:6px;font-size:.88rem;font-weight:600}
-.form input,.form textarea{width:100%;padding:12px 14px;font:inherit;font-weight:400;color:var(--text);background:transparent;border:1px solid var(--line);border-radius:var(--radius-btn);min-height:46px}
+.form input,.form textarea,.form select{width:100%;padding:12px 14px;font:inherit;font-weight:400;color:var(--text);background:var(--bg);border:1px solid var(--line);border-radius:var(--radius-btn);min-height:46px}
 .form textarea{border-radius:${model.shape === 'round' ? '20px' : 'var(--radius-btn)'}}
-.form input:focus,.form textarea:focus{outline:2px solid var(--accent);outline-offset:1px}
+.form input:focus,.form textarea:focus,.form select:focus{outline:2px solid var(--accent);outline-offset:1px}
+.visit-intro{max-width:680px}.visit-intro h2{margin:12px 0}.visit-intro p,.visit-guide p{color:var(--muted)}.visit-grid{display:grid;gap:20px;margin-top:28px}.visit-guide ol{padding-left:20px;margin:20px 0}.visit-guide li{margin:10px 0}.visit-result{padding:14px;border:1px solid var(--accent);border-radius:var(--radius-btn)}@media(min-width:860px){.visit-grid{grid-template-columns:1fr 1fr;align-items:start}}
 .notice,.choice{font-size:.9rem;color:var(--accent)!important}
 .faq details{padding:0;margin-bottom:12px}.faq summary{cursor:pointer;list-style:none;padding:20px 24px;font-weight:600;display:flex;justify-content:space-between;gap:16px}.faq summary::-webkit-details-marker{display:none}.faq summary::after{content:"+";color:var(--accent);font-size:1.3rem;line-height:1}.faq details[open] summary::after{content:"-"}.faq details p{padding:0 24px 22px}
 .contact-list{list-style:none;margin:28px 0 0;padding:0;display:grid;gap:14px}.contact-list li{display:flex;align-items:center;flex-wrap:wrap;gap:10px}.contact-list svg{color:var(--accent);flex:none}.contact-list a{font-weight:600;border-bottom:1px solid currentColor}
@@ -740,11 +750,27 @@ const SCRIPT = `// Small behaviours: menu, gentle reveal on scroll, sample enqui
       form.scrollIntoView({ behavior: 'smooth', block: 'center' });
     });
   });
+  document.querySelectorAll('[data-visit-planner]').forEach(function (form) {
+    var review = form.querySelector('[data-visit-review]');
+    if (!review) return;
+    review.addEventListener('click', function () {
+      var service = form.querySelector('select[name="service"]');
+      var date = form.querySelector('input[name="date"]');
+      var result = form.querySelector('[data-visit-result]');
+      if (!result) return;
+      if (!service || !service.value) { result.textContent = 'Choose an example service first. Nothing will be sent.'; result.hidden = false; return; }
+      var chosen = service.options[service.selectedIndex].textContent;
+      result.textContent = 'Sample plan: ' + chosen + (date && date.value ? ' on ' + date.value : '') + '. No availability was checked, nothing was sent, and no appointment was booked.';
+      result.hidden = false;
+    });
+  });
   document.querySelectorAll('[data-demo-form]').forEach(function (form) {
     form.addEventListener('submit', function (event) {
       event.preventDefault();
       form.querySelector('[data-notice]').hidden = false;
     });
+    // Disabled in the HTML so a no-script browser cannot submit demo inputs.
+    form.querySelectorAll('input,textarea,button[type="submit"]').forEach(function (field) { field.disabled = false; });
   });
 })();
 `;
@@ -835,7 +861,8 @@ export function buildDemoSite(content: any): SiteFiles {
     model.photos.some((photo) => !photo.sample) ? '- Unmarked photos may load from external sources. Their label does not establish ownership or permission. Confirm rights before use and replace any image without permission.' : '',
     '- Replace any remaining decorative artwork with real photographs of the business.',
     model.showcase.length ? `- The ${SHOWCASE[model.kind].nav.toLowerCase()} section holds SAMPLE content. Replace it with real items.` : '',
-    '- The forms are samples and send nothing. Connect them to an email or form service.',
+    model.beautyVisit ? '- The visit planner is an illustrative browser-only interaction. It does not check availability or make a booking.' : '',
+    '- The forms are samples and send nothing. Connect them to an email or form service only after approval.',
     '- Confirm every statement with the business owner. Nothing here is a verified claim, award, review or price.',
     '',
     '## Design recipe',

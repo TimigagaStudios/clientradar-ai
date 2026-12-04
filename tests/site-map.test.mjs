@@ -32,5 +32,5 @@ const reads = discoverReadPageLinks([
 ],base);
 assert(reads.some(x=>x.path==='/about' && x.read)); assert(reads.some(x=>x.path==='/team' && !x.read));
 assert(!reads.some(x=>x.path==='/query' || x.path==='/leak')); assert(reads.length<=20);
-const limit = discoverReadPageLinks([{finalUrl:'https://company.test/',text:many},{finalUrl:'https://company.test/about',text:'<a href="/last">Last</a>'}],base);assert.equal(limit.length,20);
+const limit = discoverReadPageLinks([{finalUrl:'https://company.test/',text:many},{finalUrl:'https://company.test/about',text:'<a href="/last">Last</a>'}],base);assert.equal(limit.length,20);assert(limit.some(x=>x.path==='/about' && x.read),'read pages are retained even when the homepage has many links');
 console.log('PASS bounded site-link discovery, private source states, prioritization and unsafe-link rejection.');

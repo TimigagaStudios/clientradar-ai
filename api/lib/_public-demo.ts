@@ -11,6 +11,8 @@ const items = (value: unknown, keys: string[]) => Array.isArray(value) ? value.s
 export function publicDemo(input: unknown): Data {
   const content = object(input);
   const clean = pick(content, ['businessName', 'category', 'city', 'styleLevel', 'disclaimer']);
+  // This public value is a renderer switch, never private planning metadata.
+  if (content.experience === 'beauty-visit-v1') clean.experience = content.experience;
   for (const section of ['hero', 'about', 'closing']) clean[section] = pick(content[section], ['eyebrow', 'title', 'description', 'body', 'cta']);
   for (const section of ['services', 'highlights', 'process', 'sections']) clean[section] = items(content[section], ['title', 'body']);
   clean.faq = items(content.faq, ['question', 'answer']);

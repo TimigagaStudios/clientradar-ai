@@ -66,6 +66,15 @@ try {
   assert.equal(row.content.websiteAnalysis.sourcePages[0].emails[0],'person@company.test');
   assert(!promptBody.includes('person@company.test'), 'private evidence not injected into the AI prompt');
 
+  reset(); row.leads.category = 'Hair salon'; await processDemoJob(db, id, { record: false });
+  assert.equal(row.content.experience, 'beauty-visit-v1'); assert.equal(row.content.showcase.kind, 'booking');
+  reset(); row.leads.category = ''; row.template_key = 'salon:ultra'; await processDemoJob(db, id, { record: false });
+  assert.equal(row.content.experience, 'beauty-visit-v1', 'the explicit salon template also selects the sample journey');
+  reset(); row.leads.category = 'Hair salon'; row.template_key = 'auto:hybrid'; await processDemoJob(db, id, { record: false });
+  assert.equal(row.content.experience, undefined, 'existing lower tiers do not add the multi-page experience');
+  reset(); row.leads.category = 'Restaurant'; await processDemoJob(db, id, { record: false });
+  assert.equal(row.content.experience, undefined, 'non-beauty industries retain their current experience');
+
   calls = 0; globalThis.fetch = async () => { calls += 1; return payload('{"hero":{"title":"truncated"}', 'MAX_TOKENS'); };
   reset(); const fallback = await processDemoJob(db, id, { record: false });
   assert.equal(fallback.status, 'ready'); assert.equal(row.content.generatedBy, 'fallback');
