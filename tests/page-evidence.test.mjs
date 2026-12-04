@@ -17,6 +17,8 @@ assert.deepEqual(evidence[0].emails,['info@company.test']); assert(evidence[0].p
 assert.deepEqual(evidence[1].emails,['other@company.test']);
 assert(!JSON.stringify(evidence).includes('secret@')); assert(!JSON.stringify(evidence).includes('wrong@')); assert(!JSON.stringify(evidence).includes('hidden@'));
 assert.deepEqual(evidenceFromReadPages([{finalUrl:'https://company.test/?secret=1',text:'<h1>x</h1>'},{finalUrl:'https://user:pass@company.test/',text:'<h1>x</h1>'}]),[]);
+const manyPages = Array.from({length:12},(_,i)=>({finalUrl:`https://company.test/page${i}`,text:`<h1>Page ${i}</h1>`}));
+assert.equal(evidenceFromReadPages(manyPages).length,8,'private evidence is capped at eight read pages');
 const hostile = evidenceFromReadPages([{finalUrl:'https://company.test/',text:'<h1>'.repeat(100000)}]);
 assert.equal(hostile[0].heading,null);
 console.log('PASS bounded page provenance, text-only contacts, duplicate and query exclusion, hidden blocks and hostile input.');
