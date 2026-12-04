@@ -3,7 +3,7 @@ import type { Lead } from '../types';
 export type DemoJobStatus = 'queued' | 'generating' | 'ready' | 'failed';
 
 export type DemoStyleLevel = 'mid' | 'hybrid' | 'ultra';
-export type SitePageEvidence = { host: string; path: string; title: string | null; heading: string | null; emails: string[]; phones: string[] };
+export type SitePageEvidence = { host: string; path: string; title: string | null; heading: string | null; sectionHeadings: string[]; emails: string[]; phones: string[] };
 
 export type DemoJob = {
   id: string;
@@ -153,7 +153,7 @@ function mapSourcePages(value: unknown): SitePageEvidence[] {
     host: item.host.slice(0, 253), path: item.path.slice(0, 200),
     title: typeof item.title === 'string' ? item.title.slice(0, 140) : null,
     heading: typeof item.heading === 'string' ? item.heading.slice(0, 140) : null,
-    emails: list(item.emails, 100), phones: list(item.phones, 32),
+    sectionHeadings: list(item.sectionHeadings, 140), emails: list(item.emails, 100), phones: list(item.phones, 32),
   }));
 }
 
