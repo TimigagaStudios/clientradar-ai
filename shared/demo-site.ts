@@ -4,6 +4,7 @@
 // All business text is escaped, and facts that are missing become visible placeholders.
 
 import { demoEmail, demoInstagram, demoPhone } from './demo-contacts.js';
+import { JOURNEYS } from './industry-experiences.js';
 
 export type SiteFiles = Record<string, string>;
 export type SitePage = { key: string; file: string; label: string };
@@ -101,6 +102,7 @@ function readContent(content: any) {
   };
   const level: 'mid' | 'hybrid' | 'ultra' = content?.styleLevel === 'ultra' || content?.styleLevel === 'hybrid' ? content.styleLevel : 'mid';
   const kind = oneOf(content?.showcase?.kind, Object.keys(SHOWCASE), 'booking');
+  const journey = level === 'ultra' && typeof content?.experience === 'string' && Object.prototype.hasOwnProperty.call(JOURNEYS, content.experience) && JOURNEYS[content.experience].kind === kind ? JOURNEYS[content.experience] : null;
   const contact = content?.contact || {};
   const instagram = demoInstagram(contact.instagram);
   const name = String(content?.businessName || 'Business');
@@ -112,6 +114,7 @@ function readContent(content: any) {
     level,
     multi: level === 'ultra',
     beautyVisit: content?.experience === 'beauty-visit-v1' && level === 'ultra' && kind === 'booking',
+    journey,
     motion: true,
     rich: level !== 'mid',
     hero: content?.hero || {},
@@ -203,6 +206,7 @@ function pageList(model: Model): SitePage[] {
     { key: 'services', file: 'services.html', label: 'Services' },
     ...(model.showcase.length ? [{ key: 'showcase', file: 'showcase.html', label: SHOWCASE[model.kind].nav }] : []),
     ...(model.beautyVisit && model.showcase.length ? [{ key: 'visit', file: 'visit.html', label: 'Plan a visit' }] : []),
+    ...(model.journey && model.showcase.length ? [{ key: model.journey.key, file: model.journey.file, label: model.journey.nav }] : []),
     ...(model.faq.length ? [{ key: 'faq', file: 'faq.html', label: 'FAQ' }] : []),
     { key: 'contact', file: 'contact.html', label: 'Contact' },
   ];
@@ -354,6 +358,15 @@ function beautyVisitSection(model: Model) {
   return `<section class="sec visit" id="visit"><div class="wrap"><div class="visit-intro"><p class="eyebrow">An illustrative experience</p><h2>Explore a sample visit</h2><p>Choose an example service and a preferred date to see how a future booking journey could work. Services and dates are not confirmed.</p></div><div class="visit-grid"><div class="card visit-guide"><p class="eyebrow">Your visit, in three steps</p><ol><li>Explore the example services.</li><li>Choose a preferred date.</li><li>Review the sample plan.</li></ol><p>No availability is checked and no booking is made. Do not enter personal or health information.</p></div><div class="card form visit-form" data-visit-planner><h3>Try the sample planner</h3><label>Example service<select name="service" required><option value="">Choose an example</option>${options}</select></label><label>Preferred date (optional)<input type="date" name="date"></label><button class="btn" type="button" data-visit-review>Review sample plan</button><p class="visit-result" data-visit-result role="status" aria-live="polite" hidden></p></div></div></div></section>`;
 }
 
+// All controls are browser-only. No personal inputs or external actions.
+function industryJourneySection(model: Model) {
+  const plan = model.journey;
+  if (!plan) return '';
+  const choices = model.showcase.map((item, index) => `<option value="${index}">${esc(item.title)}</option>`).join('');
+  const extra = plan.extra === 'date' ? '<label>Preferred date (optional)<input type="date" data-journey-extra></label>' : plan.extra === 'quantity' ? '<label>Quantity or party size<input type="number" min="1" max="20" value="1" data-journey-extra></label>' : '';
+  return `<section class="sec journey journey-${esc(plan.key)}" id="journey"><div class="wrap"><div class="journey-intro"><p class="eyebrow">Illustrative demo only</p><h2>${esc(plan.heading)}</h2><p>${esc(plan.description)}</p></div><div class="journey-grid"><div class="card journey-guide"><h3>How this example works</h3><ol>${plan.steps.map(step => `<li>${esc(step)}</li>`).join('')}</ol><p>${esc(plan.limit)}</p></div><div class="card form journey-form" data-journey-planner data-result="${esc(plan.result)}" data-extra="${esc(plan.extra)}"><h3>Try this example</h3><label>${esc(plan.selection)}<select data-journey-selection><option value="">Choose an example</option>${choices}</select></label>${extra}<button class="btn" type="button" data-journey-review>${esc(plan.action)}</button><p class="journey-result" data-journey-result role="status" aria-live="polite" hidden></p></div></div></div></section>`;
+}
+
 function faqSection(model: Model) {
   if (!model.faq.length) return '';
   return `<section class="sec faq" id="faq"><div class="wrap narrow">${head(model, 'FAQ', 'Common questions')}${model.faq.map((item, index) => `<details class="card rv"${index === 0 ? ' open' : ''}><summary>${esc(item.question)}</summary><p>${esc(item.answer)}</p></details>`).join('')}</div></section>`;
@@ -413,8 +426,9 @@ function pageBody(model: Model, key: string) {
   }
   if (key === 'about') return title(model.name, model.about.title || 'About us') + aboutSection(model) + processSection(model) + closingSection(model, false);
   if (key === 'services') return title(model.category || 'Services', 'Services') + servicesSection(model) + highlightsSection(model) + closingSection(model, false);
-  if (key === 'showcase') return title(model.name, SHOWCASE[model.kind].nav) + showcaseSection(model) + (model.beautyVisit && model.showcase.length ? `<section class="sec"><div class="wrap"><a class="btn" ${link(model, 'visit')}>Explore a sample visit${ICON.arrow}</a></div></section>` : '');
+  if (key === 'showcase') return title(model.name, SHOWCASE[model.kind].nav) + showcaseSection(model) + (model.beautyVisit && model.showcase.length ? `<section class="sec"><div class="wrap"><a class="btn" ${link(model, 'visit')}>Explore a sample visit${ICON.arrow}</a></div></section>` : model.journey && model.showcase.length ? `<section class="sec"><div class="wrap"><a class="btn" ${link(model, model.journey.key)}>${esc(model.journey.nav)}${ICON.arrow}</a></div></section>` : '');
   if (key === 'visit' && model.beautyVisit && model.showcase.length) return title(model.name, 'Plan a visit') + beautyVisitSection(model);
+  if (model.journey && key === model.journey.key && model.showcase.length) return title(model.name, model.journey.nav) + industryJourneySection(model);
   if (key === 'faq') return title(model.name, 'Questions and answers') + faqSection(model) + closingSection(model, false);
   if (key === 'contact') return title(model.name, 'Contact') + closingSection(model, true);
   const home = model.order[0] === 'services' || model.order[0] === 'highlights'
@@ -632,6 +646,7 @@ p{margin:0}
 .form textarea{border-radius:${model.shape === 'round' ? '20px' : 'var(--radius-btn)'}}
 .form input:focus,.form textarea:focus,.form select:focus{outline:2px solid var(--accent);outline-offset:1px}
 .visit-intro{max-width:680px}.visit-intro h2{margin:12px 0}.visit-intro p,.visit-guide p{color:var(--muted)}.visit-grid{display:grid;gap:20px;margin-top:28px}.visit-guide ol{padding-left:20px;margin:20px 0}.visit-guide li{margin:10px 0}.visit-result{padding:14px;border:1px solid var(--accent);border-radius:var(--radius-btn)}@media(min-width:860px){.visit-grid{grid-template-columns:1fr 1fr;align-items:start}}
+.journey-intro{max-width:700px}.journey-intro h2{margin:12px 0}.journey-intro p,.journey-guide p{color:var(--muted)}.journey-grid{display:grid;gap:20px;margin-top:28px}.journey-guide ol{padding-left:20px;margin:20px 0}.journey-guide li{margin:10px 0}.journey-result{padding:14px;border:1px solid var(--accent);border-radius:var(--radius-btn)}.journey-dining .journey-intro,.journey-basket .journey-intro{max-width:820px}@media(min-width:860px){.journey-grid{grid-template-columns:1fr 1fr;align-items:start}.journey-viewing .journey-guide{order:2}}
 .notice,.choice{font-size:.9rem;color:var(--accent)!important}
 .faq details{padding:0;margin-bottom:12px}.faq summary{cursor:pointer;list-style:none;padding:20px 24px;font-weight:600;display:flex;justify-content:space-between;gap:16px}.faq summary::-webkit-details-marker{display:none}.faq summary::after{content:"+";color:var(--accent);font-size:1.3rem;line-height:1}.faq details[open] summary::after{content:"-"}.faq details p{padding:0 24px 22px}
 .contact-list{list-style:none;margin:28px 0 0;padding:0;display:grid;gap:14px}.contact-list li{display:flex;align-items:center;flex-wrap:wrap;gap:10px}.contact-list svg{color:var(--accent);flex:none}.contact-list a{font-weight:600;border-bottom:1px solid currentColor}
@@ -764,6 +779,26 @@ const SCRIPT = `// Small behaviours: menu, gentle reveal on scroll, sample enqui
       result.hidden = false;
     });
   });
+  document.querySelectorAll('[data-journey-planner]').forEach(function (planner) {
+    var button = planner.querySelector('[data-journey-review]');
+    if (!button) return;
+    button.addEventListener('click', function () {
+      var select = planner.querySelector('[data-journey-selection]');
+      var extra = planner.querySelector('[data-journey-extra]');
+      var result = planner.querySelector('[data-journey-result]');
+      if (!result) return;
+      if (!select || !select.value) { result.textContent = 'Choose an example first. Nothing will be sent.'; result.hidden = false; return; }
+      var value = '';
+      if (extra && planner.getAttribute('data-extra') === 'date' && extra.value) value = ' on ' + extra.value;
+      if (extra && planner.getAttribute('data-extra') === 'quantity') {
+        var count = Number(extra.value);
+        if (!Number.isInteger(count) || count < 1 || count > 20) { result.textContent = 'Choose a number between 1 and 20. Nothing will be sent.'; result.hidden = false; return; }
+        value = ' (number: ' + count + ')';
+      }
+      result.textContent = 'Sample: ' + select.options[select.selectedIndex].textContent + value + '. ' + planner.getAttribute('data-result');
+      result.hidden = false;
+    });
+  });
   document.querySelectorAll('[data-demo-form]').forEach(function (form) {
     form.addEventListener('submit', function (event) {
       event.preventDefault();
@@ -862,6 +897,7 @@ export function buildDemoSite(content: any): SiteFiles {
     '- Replace any remaining decorative artwork with real photographs of the business.',
     model.showcase.length ? `- The ${SHOWCASE[model.kind].nav.toLowerCase()} section holds SAMPLE content. Replace it with real items.` : '',
     model.beautyVisit ? '- The visit planner is an illustrative browser-only interaction. It does not check availability or make a booking.' : '',
+    model.journey ? '- The industry planner is a browser-only simulation. It does not send data, make bookings or orders, check stock or take payment.' : '',
     '- The forms are samples and send nothing. Connect them to an email or form service only after approval.',
     '- Confirm every statement with the business owner. Nothing here is a verified claim, award, review or price.',
     '',
