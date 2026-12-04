@@ -87,5 +87,11 @@ export function discoverReadPageLinks(pages: { text: string; finalUrl: string }[
       combined.push(item.label === 'Starting page' ? { ...item, label: 'Page read' } : item);
     }
   }
-  return combined.slice(0, MAX_LINKS);
+  // Keep already-read pages visible even when a busy homepage has many links.
+  // Sorting is stable: the starting page stays first, then other read pages,
+  // then discovered links in their original relative order.
+  return combined.map((item, index) => ({ item, index })).sort((a, b) => {
+    if (a.index === 0 || b.index === 0) return Number(b.index === 0) - Number(a.index === 0);
+    return Number(b.item.read) - Number(a.item.read) || a.index - b.index;
+  }).slice(0, MAX_LINKS).map(({ item }) => item);
 }

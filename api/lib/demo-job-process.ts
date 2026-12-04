@@ -239,6 +239,8 @@ export async function processDemoJob(supabase: any, id: string, options: { recor
     // Every demo gets its own design recipe, checked against earlier demos so looks do not repeat.
     const design = pickDesignDna({ seedText: `${id}:${(job.attempts || 0) + 1}`, category: lead.category, brandColors: scan ? [scan.accent, ...scan.colors].filter(Boolean) : undefined, brandDark: scan?.darkDesign, earlier: await loadEarlierDesigns(supabase, id) });
     const kind = showcaseKind(template, lead.category);
+    const plan = industryPagePlan(lead.category);
+    const experience = level === 'ultra' && kind === 'booking' && (template === 'salon' || (plan.matched && plan.profile === 'Beauty and personal care')) ? 'beauty-visit-v1' : null;
     const showcaseLimit = TIER_LIMITS[level].showcase;
     const fullPrompt = `${showcaseLimit > 0 ? `${stylePrompt}\n${showcaseRule(kind, showcaseLimit)}` : stylePrompt}\n${describeDesign(design)}`;
     // If the AI provider fails, the demo still completes with built-in text and records the reason.
@@ -259,8 +261,9 @@ export async function processDemoJob(supabase: any, id: string, options: { recor
       city: lead.city || '',
       templateKey: template,
       styleLevel: level,
+      ...(experience ? { experience } : {}),
       generatedBy: generated ? 'ai' : 'fallback',
-      websiteAnalysis: { status: scan ? 'partial' : lead.website ? 'unavailable' : 'not_provided', checkedAt: new Date().toISOString(), pagesRead: scan?.pagesRead || [], linkedPages: scan?.linkedPages || [], sourcePages: scan?.sourcePages || [], extraPagesStatus: scan?.extraPagesStatus || 'not_requested', industryPlan: industryPagePlan(lead.category) },
+      websiteAnalysis: { status: scan ? 'partial' : lead.website ? 'unavailable' : 'not_provided', checkedAt: new Date().toISOString(), pagesRead: scan?.pagesRead || [], linkedPages: scan?.linkedPages || [], sourcePages: scan?.sourcePages || [], extraPagesStatus: scan?.extraPagesStatus || 'not_requested', industryPlan: plan },
       aiError,
       // Built-in text that follows an earlier AI demo of the same trade (null when the AI wrote this one, or none exists yet).
       learnedFrom: learned ? { jobId: learned.sourceId, parts: learned.reused } : null,
