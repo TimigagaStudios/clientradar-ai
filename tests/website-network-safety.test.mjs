@@ -33,7 +33,7 @@ assert(scan.linkedPages.some(x=>x.path==='/contact' && x.read),'the final fetche
 assert(scan.linkedPages.some(x=>x.path==='/team' && !x.read),'a link discovered on an already read page is link-only');
 assert(!scan.linkedPages.some(x=>x.path==='/private'));assert(!JSON.stringify(scan.linkedPages).includes('secret'));
 assert.equal(scan.sourcePages.length,3);
-assert.deepEqual(scan.sourcePages[0],{host:'www.company.test',path:'/',title:'Company',heading:'Welcome',emails:[],phones:[]});
+assert.deepEqual(scan.sourcePages[0],{host:'www.company.test',path:'/',title:'Company',heading:'Welcome',sectionHeadings:[],emails:[],phones:[]});
 assert.equal(scan.sourcePages.find(x=>x.path==='/contact').heading,'Contact');
 assert.deepEqual(scan.sourcePages.find(x=>x.path==='/contact').emails,[]); // href-only is not visible evidence.
 assert.deepEqual(scan.sourcePages.find(x=>x.path==='/about').emails,['team@company.test']);

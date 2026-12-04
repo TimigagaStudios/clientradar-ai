@@ -60,11 +60,12 @@ try {
   reset(); row.prompt = 'Website status: No website found'; row.leads.website = 'https://company.test'; await processDemoJob(db, id, { record: false });
   assert.equal(row.content.websiteAnalysis.status, 'unavailable'); assert.match(promptBody, /could not be analyzed/); assert.doesNotMatch(promptBody, /No existing website was found|Website status: No website found/); assert.equal(calls, 1);
 
-  calls = 0; reset(); row.leads.website = 'https://company.test'; globalThis.__testScan = { url:'https://company.test/', title:'Test', description:null, heading:'Test', colors:[], accent:null, darkDesign:null, fonts:[], platform:null, mobileReady:true, emails:[], pagesRead:['/','/about'], linkedPages:[{path:'/',label:'Home',kind:'Home',read:true},{path:'/about',label:'About',kind:'About',read:true},{path:'/services',label:'Services',kind:'Services',read:false}], sourcePages:[{host:'company.test',path:'/about',title:'About',heading:null,emails:['person@company.test'],phones:[]}], images:['https://company.test/unlicensed.jpg'] }; await processDemoJob(db, id, { record: false });
+  calls = 0; reset(); row.leads.website = 'https://company.test'; globalThis.__testScan = { url:'https://company.test/', title:'Test', description:null, heading:'Test', colors:[], accent:null, darkDesign:null, fonts:[], platform:null, mobileReady:true, emails:[], pagesRead:['/','/about'], linkedPages:[{path:'/',label:'Home',kind:'Home',read:true},{path:'/about',label:'About',kind:'About',read:true},{path:'/services',label:'Services',kind:'Services',read:false}], sourcePages:[{host:'company.test',path:'/about',title:'About',heading:null,sectionHeadings:['PRIVATE HEADING CUE'],emails:['person@company.test'],phones:[]}], images:['https://company.test/unlicensed.jpg'] }; await processDemoJob(db, id, { record: false });
   assert.equal(row.content.websiteAnalysis.status, 'partial'); assert.deepEqual(row.content.websiteAnalysis.pagesRead, ['/','/about']); assert.equal(row.content.websiteAnalysis.linkedPages[2].read,false); assert.equal(row.content.websiteAnalysis.industryPlan.version, 1); assert(Array.isArray(row.content.websiteAnalysis.industryPlan.suggestedPages)); assert.match(promptBody, /untrusted extracted data/); assert.match(promptBody, /observedPageKinds/); assert(!promptBody.includes('\\\"Services\\\"'), 'unread linked pages must not become observed types'); assert.equal(calls, 1);
   assert(!('ownImages' in globalThis.__photoArgs)); assert(!JSON.stringify(row.content.photos).includes('unlicensed.jpg'));
   assert.equal(row.content.websiteAnalysis.sourcePages[0].emails[0],'person@company.test');
   assert(!promptBody.includes('person@company.test'), 'private evidence not injected into the AI prompt');
+  assert(!promptBody.includes('PRIVATE HEADING CUE'), 'private section headings are review-only');
 
   reset(); row.leads.category = 'Hair salon'; await processDemoJob(db, id, { record: false });
   assert.equal(row.content.experience, 'beauty-visit-v1'); assert.equal(row.content.showcase.kind, 'booking');
@@ -73,7 +74,11 @@ try {
   reset(); row.leads.category = 'Hair salon'; row.template_key = 'auto:hybrid'; await processDemoJob(db, id, { record: false });
   assert.equal(row.content.experience, undefined, 'existing lower tiers do not add the multi-page experience');
   reset(); row.leads.category = 'Restaurant'; await processDemoJob(db, id, { record: false });
-  assert.equal(row.content.experience, undefined, 'non-beauty industries retain their current experience');
+  assert.equal(row.content.experience, 'dining-plan-v1', 'new Ultra restaurants get the dining simulation');
+  for (const [category, experience, kind] of [['Dental clinic','health-visit-v1','booking'], ['Real estate agencies','property-plan-v1','listings'], ['Fashion boutiques','retail-plan-v1','products'], ['Accounting firms','service-plan-v1','booking']]) {
+    reset(); row.leads.category = category; await processDemoJob(db, id, { record: false });
+    assert.equal(row.content.experience, experience, category); assert.equal(row.content.showcase.kind, kind, category);
+  }
 
   calls = 0; globalThis.fetch = async () => { calls += 1; return payload('{"hero":{"title":"truncated"}', 'MAX_TOKENS'); };
   reset(); const fallback = await processDemoJob(db, id, { record: false });
