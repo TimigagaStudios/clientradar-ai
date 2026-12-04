@@ -3,7 +3,9 @@ import type { Lead } from '../types';
 export type DemoJobStatus = 'queued' | 'generating' | 'ready' | 'failed';
 
 export type DemoStyleLevel = 'mid' | 'hybrid' | 'ultra';
-export type SitePageEvidence = { host: string; path: string; title: string | null; heading: string | null; sectionHeadings: string[]; emails: string[]; phones: string[] };
+export type PageResearch = { digest: string; snippets: string[]; images: number; forms: number; links: number };
+export type DiscoveryOutcome = { path: string; stage: 'starting_links' | 'second_level'; result: 'read' | 'unavailable' | 'robots_blocked' | 'limit' | 'robots_unavailable' };
+export type SitePageEvidence = { host: string; path: string; title: string | null; heading: string | null; sectionHeadings: string[]; emails: string[]; phones: string[]; research: PageResearch | null };
 export type SitePresentation = { title: string | null; description: string | null; colors: string[]; accent: string | null; fonts: string[]; darkDesign: boolean | null; viewportDetected: boolean | null; https: boolean | null; platform: string | null };
 
 export type DemoJob = {
@@ -27,7 +29,7 @@ export type DemoJob = {
   views: number;
   lastViewedAt: string | null;
   firstViewedAt: string | null;
-  websiteAnalysis: { status: 'partial' | 'unavailable' | 'not_provided'; checkedAt: string | null; pagesRead: string[]; linkedPages: { path: string; label: string; kind: string; read: boolean }[]; sourcePages: SitePageEvidence[]; extraPagesStatus: 'not_requested' | 'no_candidates' | 'robots_unavailable' | 'attempted'; industryPlan: { profile: string; matched: boolean; suggestedPages: string[] } | null; presentation: SitePresentation | null } | null;
+  websiteAnalysis: { status: 'partial' | 'unavailable' | 'not_provided'; checkedAt: string | null; pagesRead: string[]; linkedPages: { path: string; label: string; kind: string; read: boolean }[]; sourcePages: SitePageEvidence[]; discoveryOutcomes: DiscoveryOutcome[]; extraPagesStatus: 'not_requested' | 'no_candidates' | 'robots_unavailable' | 'attempted'; industryPlan: { profile: string; matched: boolean; suggestedPages: string[] } | null; presentation: SitePresentation | null } | null;
   qaStatus: 'checked' | 'unchecked' | 'stale' | 'error';
   qa: { fingerprint?: string; checkedAt?: string; issues?: { code: string; path: string; message: string }[]; fixes?: { path: string; description: string }[]; agent?: { websiteStatus?: string; websiteCheckedAt?: string } } | null;
   qaContent: Record<string, unknown> | null;
@@ -147,6 +149,16 @@ export function buildDemoPrompt(lead: Lead, templateKey = 'auto') {
   ].join('\n');
 }
 
+function mapPageResearch(value: any): PageResearch | null {
+  if (!value || value.version !== 1 || typeof value.digest !== 'string' || !/^[a-f0-9]{64}$/.test(value.digest)) return null;
+  const number = (input: unknown, max: number) => typeof input === 'number' && Number.isInteger(input) && input >= 0 ? Math.min(input, max) : 0;
+  return { digest: value.digest, snippets: Array.isArray(value.snippets) ? value.snippets.filter((item: unknown): item is string => typeof item === 'string').slice(0, 2).map((item: string) => item.slice(0, 180)) : [], images: number(value.images, 50), forms: number(value.forms, 10), links: number(value.links, 100) };
+}
+function mapDiscoveryOutcomes(value: unknown): DiscoveryOutcome[] {
+  if (!Array.isArray(value)) return [];
+  return value.filter((item: any) => item && typeof item.path === 'string' && item.path.startsWith('/') && item.path.length <= 200 && !/[?#%\x00-\x1f\x7f]/.test(item.path) && ['starting_links', 'second_level'].includes(item.stage) && ['read', 'unavailable', 'robots_blocked', 'limit', 'robots_unavailable'].includes(item.result)).slice(0, 40).map((item: any) => ({ path: item.path, stage: item.stage, result: item.result }));
+}
+
 function mapSourcePages(value: unknown): SitePageEvidence[] {
   if (!Array.isArray(value)) return [];
   const list = (item: unknown, max: number) => Array.isArray(item) ? item.filter((entry): entry is string => typeof entry === 'string').slice(0, 3).map((entry) => entry.slice(0, max)) : [];
@@ -154,7 +166,7 @@ function mapSourcePages(value: unknown): SitePageEvidence[] {
     host: item.host.slice(0, 253), path: item.path.slice(0, 200),
     title: typeof item.title === 'string' ? item.title.slice(0, 140) : null,
     heading: typeof item.heading === 'string' ? item.heading.slice(0, 140) : null,
-    sectionHeadings: list(item.sectionHeadings, 140), emails: list(item.emails, 100), phones: list(item.phones, 32),
+    sectionHeadings: list(item.sectionHeadings, 140), emails: list(item.emails, 100), phones: list(item.phones, 32), research: mapPageResearch(item.research),
   }));
 }
 
@@ -197,7 +209,7 @@ export function mapDemoJob(row: any): DemoJob {
     views: Number(row.content?.stats?.views) || 0,
     lastViewedAt: typeof row.content?.stats?.lastViewedAt === 'string' ? row.content.stats.lastViewedAt : null,
     firstViewedAt: typeof row.content?.stats?.firstViewedAt === 'string' ? row.content.stats.firstViewedAt : null,
-    websiteAnalysis: ['partial', 'unavailable', 'not_provided'].includes(row.content?.websiteAnalysis?.status) ? { status: row.content.websiteAnalysis.status, checkedAt: typeof row.content.websiteAnalysis.checkedAt === 'string' ? row.content.websiteAnalysis.checkedAt : null, pagesRead: Array.isArray(row.content.websiteAnalysis.pagesRead) ? row.content.websiteAnalysis.pagesRead.filter((path: unknown): path is string => typeof path === 'string').slice(0, 8) : [], linkedPages: Array.isArray(row.content.websiteAnalysis.linkedPages) ? row.content.websiteAnalysis.linkedPages.filter((item: any) => item && typeof item.path === 'string' && item.path.startsWith('/') && typeof item.label === 'string' && typeof item.kind === 'string').slice(0, 20).map((item: any) => ({ path: item.path.slice(0, 200), label: item.label.slice(0, 80), kind: item.kind.slice(0, 40), read: item.read === true })) : [], sourcePages: mapSourcePages(row.content.websiteAnalysis.sourcePages), extraPagesStatus: ['not_requested', 'no_candidates', 'robots_unavailable', 'attempted'].includes(row.content.websiteAnalysis.extraPagesStatus) ? row.content.websiteAnalysis.extraPagesStatus : 'not_requested', industryPlan: mapIndustryPlan(row.content.websiteAnalysis.industryPlan), presentation: mapPresentation(row.content.websiteAnalysis.presentation) } : null,
+    websiteAnalysis: ['partial', 'unavailable', 'not_provided'].includes(row.content?.websiteAnalysis?.status) ? { status: row.content.websiteAnalysis.status, checkedAt: typeof row.content.websiteAnalysis.checkedAt === 'string' ? row.content.websiteAnalysis.checkedAt : null, pagesRead: Array.isArray(row.content.websiteAnalysis.pagesRead) ? row.content.websiteAnalysis.pagesRead.filter((path: unknown): path is string => typeof path === 'string').slice(0, 8) : [], linkedPages: Array.isArray(row.content.websiteAnalysis.linkedPages) ? row.content.websiteAnalysis.linkedPages.filter((item: any) => item && typeof item.path === 'string' && item.path.startsWith('/') && typeof item.label === 'string' && typeof item.kind === 'string').slice(0, 20).map((item: any) => ({ path: item.path.slice(0, 200), label: item.label.slice(0, 80), kind: item.kind.slice(0, 40), read: item.read === true })) : [], sourcePages: mapSourcePages(row.content.websiteAnalysis.sourcePages), discoveryOutcomes: mapDiscoveryOutcomes(row.content.websiteAnalysis.discoveryOutcomes), extraPagesStatus: ['not_requested', 'no_candidates', 'robots_unavailable', 'attempted'].includes(row.content.websiteAnalysis.extraPagesStatus) ? row.content.websiteAnalysis.extraPagesStatus : 'not_requested', industryPlan: mapIndustryPlan(row.content.websiteAnalysis.industryPlan), presentation: mapPresentation(row.content.websiteAnalysis.presentation) } : null,
     qaStatus: ['checked', 'unchecked', 'stale', 'error'].includes(row.qaStatus) ? row.qaStatus : 'unchecked',
     qa: row.content?.qa && typeof row.content.qa === 'object' ? row.content.qa : null,
     qaContent: row.content && typeof row.content === 'object' ? row.content : null,
