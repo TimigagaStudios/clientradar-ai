@@ -10,6 +10,7 @@ import ListPager, { usePagedList } from '../components/ui/ListPager';
 import QaCorrection from '../components/QaCorrection';
 import DemoStructureCheck from '../components/DemoStructureCheck';
 import DemoWebsiteComparison from '../components/DemoWebsiteComparison';
+import DemoResearchNotes from '../components/DemoResearchNotes';
 
 const parseDemoResponse = async (response: Response) => {
   const text = await response.text();
@@ -378,6 +379,7 @@ const Demos = () => {
                   <p className="mt-1">{readyJob.websiteAnalysis?.status === 'partial' ? `Partial scan: ${readyJob.websiteAnalysis.pagesRead.length} page(s) read. This is not a complete site review.` : readyJob.websiteAnalysis?.status === 'unavailable' ? 'The supplied website could not be read. Review the demo and confirm its details.' : readyJob.websiteAnalysis?.status === 'not_provided' ? 'No website address was supplied. Review the demo and confirm its details.' : 'No generation scan record is available for this demo.'}</p>
                   <EventTime value={readyJob.websiteAnalysis?.checkedAt} label="Scan recorded" />
                   <DemoWebsiteComparison job={readyJob} />
+                  <DemoResearchNotes job={readyJob} />
                   {readyJob.websiteAnalysis?.industryPlan && <details className="mt-2" data-industry-plan>
                     <summary className="cursor-pointer font-bold text-[var(--accent)]">Industry page ideas</summary>
                     <p className="mt-2">Based on the saved category: {readyJob.websiteAnalysis.industryPlan.profile}{readyJob.websiteAnalysis.industryPlan.matched ? '' : ' (general fallback)'}. Confirm the category. These are page ideas only, not verified offerings or pages generated in this demo.</p>

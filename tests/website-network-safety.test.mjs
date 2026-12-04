@@ -33,7 +33,7 @@ assert(scan.linkedPages.some(x=>x.path==='/contact' && x.read),'the final fetche
 assert(scan.linkedPages.some(x=>x.path==='/team' && !x.read),'a link discovered on an already read page is link-only');
 assert(!scan.linkedPages.some(x=>x.path==='/private'));assert(!JSON.stringify(scan.linkedPages).includes('secret'));
 assert.equal(scan.sourcePages.length,3);
-assert.deepEqual(scan.sourcePages[0],{host:'www.company.test',path:'/',title:'Company',heading:'Welcome',sectionHeadings:[],emails:[],phones:[]});
+assert.equal(scan.sourcePages[0].host,'www.company.test');assert.equal(scan.sourcePages[0].path,'/');assert.equal(scan.sourcePages[0].title,'Company');assert.equal(scan.sourcePages[0].heading,'Welcome');assert.deepEqual(scan.sourcePages[0].emails,[]);assert.match(scan.sourcePages[0].research.digest,/^[a-f0-9]{64}$/);
 assert.equal(scan.sourcePages.find(x=>x.path==='/contact').heading,'Contact');
 assert.deepEqual(scan.sourcePages.find(x=>x.path==='/contact').emails,[]); // href-only is not visible evidence.
 assert.deepEqual(scan.sourcePages.find(x=>x.path==='/about').emails,['team@company.test']);
@@ -55,6 +55,7 @@ assert.equal(expanded.extraPagesStatus,'attempted');
 assert(expanded.sourcePages.some(p=>p.path==='/services' && p.emails.includes('service@company.test')));
 assert(expanded.linkedPages.some(p=>p.path==='/services' && p.read));
 assert(!expanded.pagesRead.includes('/products')); assert(!expanded.pagesRead.includes('/pricing'));
+assert(expanded.discoveryOutcomes.some(x=>x.path==='/services' && x.result==='read'));assert(expanded.discoveryOutcomes.some(x=>x.path==='/products' && x.result==='robots_blocked'));assert(expanded.discoveryOutcomes.some(x=>x.path==='/pricing' && x.result==='unavailable'));
 assert(!requests.some(x=>x.url.endsWith('/products')||x.url.endsWith('/blocked')||x.url.endsWith('/logout')));
 assert(!expanded.emails.includes('service@company.test'),'new discovery does not silently populate contact fields');
 // One extra level, at most two URLs; same safety and robots policy, no third level.
@@ -65,7 +66,7 @@ pages['https://company.test/products/a']={status:200,body:'<html><h1>Products A<
 pages['https://company.test/products/b']={status:200,body:'<html><h1>Products B</h1></html>'};
 expanded=await scanWebsite('https://company.test/',{discoverMore:true});
 assert.equal(requests.length,5);assert(expanded.pagesRead.includes('/products/a'));assert(expanded.pagesRead.includes('/products/b'));assert(!requests.some(x=>/products\/(?:private|c|further)|admin|%61|token|outside/.test(x.url)));
-assert(expanded.linkedPages.some(x=>x.path==='/products/further' && !x.read));
+assert(expanded.linkedPages.some(x=>x.path==='/products/further' && !x.read));assert(expanded.discoveryOutcomes.some(x=>x.path==='/products/a' && x.stage==='second_level' && x.result==='read'));assert(expanded.discoveryOutcomes.some(x=>x.path==='/products/c' && x.result==='limit'));assert(expanded.discoveryOutcomes.some(x=>x.path==='/products/private' && x.result==='robots_blocked'));
 setup();pages['https://company.test/']={status:200,body:'<html><a href="/services">Services</a></html>'};
 pages['https://company.test/robots.txt']={status:200,type:'text/plain',body:'User-agent: *\nDisallow: /products/private\n'};
 pages['https://company.test/services']={status:200,body:'<html><a href="/products/private">Products private</a><a href="/pricing">Pricing</a></html>'};
@@ -73,15 +74,15 @@ pages['https://company.test/pricing']={status:302,location:'/redirect-target'};
 expanded=await scanWebsite('https://company.test/',{discoverMore:true});assert(!requests.some(x=>x.url.endsWith('/products/private')||x.url.endsWith('/redirect-target')));assert(!expanded.pagesRead.includes('/pricing'));assert.equal(requests.length,4);
 setup();pages['https://company.test/']={status:200,body:'<html><a href="/services">Services</a></html>'};
 pages['https://company.test/robots.txt']={status:403};
-expanded=await scanWebsite('https://company.test/',{discoverMore:true});assert.equal(expanded.extraPagesStatus,'robots_unavailable');assert.equal(requests.length,2);
+expanded=await scanWebsite('https://company.test/',{discoverMore:true});assert.equal(expanded.extraPagesStatus,'robots_unavailable');assert(expanded.discoveryOutcomes.some(x=>x.path==='/services' && x.result==='robots_unavailable'));assert.equal(requests.length,2);
 setup();pages['https://company.test/']={status:200,body:'<html><a href="/services">Services</a></html>'};
 pages['https://company.test/robots.txt']={status:404};pages['https://company.test/services']={status:200,body:'<html><h1>Services</h1></html>'};
 expanded=await scanWebsite('https://company.test/',{discoverMore:true});assert.equal(expanded.extraPagesStatus,'attempted');assert(expanded.pagesRead.includes('/services'));assert.equal(requests.length,3);
 setup();pages['https://company.test/']={status:200,body:'<html><a href="/services">Services</a></html>'};pages['https://company.test/robots.txt']={status:302,location:'https://www.company.test/robots.txt'};
-expanded=await scanWebsite('https://company.test/',{discoverMore:true});assert.equal(expanded.extraPagesStatus,'robots_unavailable');assert.equal(requests.length,2);
+expanded=await scanWebsite('https://company.test/',{discoverMore:true});assert.equal(expanded.extraPagesStatus,'robots_unavailable');assert(expanded.discoveryOutcomes.some(x=>x.path==='/services' && x.result==='robots_unavailable'));assert.equal(requests.length,2);
 for (const status of [401,429,500,503]) {
   setup();pages['https://company.test/']={status:200,body:'<html><a href="/services">Services</a></html>'};pages['https://company.test/robots.txt']={status};
-  expanded=await scanWebsite('https://company.test/',{discoverMore:true});assert.equal(expanded.extraPagesStatus,'robots_unavailable');assert.equal(requests.length,2);
+  expanded=await scanWebsite('https://company.test/',{discoverMore:true});assert.equal(expanded.extraPagesStatus,'robots_unavailable');assert(expanded.discoveryOutcomes.some(x=>x.path==='/services' && x.result==='robots_unavailable'));assert.equal(requests.length,2);
 }
 setup();pages['https://company.test/']={status:200,body:'<html><a href="/services">Services</a></html>'};pages['https://company.test/robots.txt']={status:200,type:'text/plain',body:'User-agent: *\nDisallow: /\n'};
 expanded=await scanWebsite('https://company.test/',{discoverMore:true});assert.equal(expanded.extraPagesStatus,'attempted');assert.equal(requests.length,2);assert(!expanded.pagesRead.includes('/services'));

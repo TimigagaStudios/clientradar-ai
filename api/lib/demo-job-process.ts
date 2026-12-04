@@ -265,7 +265,7 @@ export async function processDemoJob(supabase: any, id: string, options: { recor
       styleLevel: level,
       ...(experience ? { experience } : {}),
       generatedBy: generated ? 'ai' : 'fallback',
-      websiteAnalysis: { status: scan ? 'partial' : lead.website ? 'unavailable' : 'not_provided', checkedAt: new Date().toISOString(), pagesRead: scan?.pagesRead || [], linkedPages: scan?.linkedPages || [], sourcePages: scan?.sourcePages || [], extraPagesStatus: scan?.extraPagesStatus || 'not_requested', industryPlan: plan, presentation: sitePresentation(scan) },
+      websiteAnalysis: { status: scan ? 'partial' : lead.website ? 'unavailable' : 'not_provided', checkedAt: new Date().toISOString(), pagesRead: scan?.pagesRead || [], linkedPages: scan?.linkedPages || [], sourcePages: scan?.sourcePages || [], discoveryOutcomes: scan?.discoveryOutcomes || [], extraPagesStatus: scan?.extraPagesStatus || 'not_requested', industryPlan: plan, presentation: sitePresentation(scan) },
       aiError,
       // Built-in text that follows an earlier AI demo of the same trade (null when the AI wrote this one, or none exists yet).
       learnedFrom: learned ? { jobId: learned.sourceId, parts: learned.reused } : null,
