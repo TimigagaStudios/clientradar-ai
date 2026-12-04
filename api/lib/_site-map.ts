@@ -73,7 +73,7 @@ export function discoverLinkedPages(html: string, base: URL, readUrls: string[])
 // A discovered link is not evidence its destination was read. Each page gets
 // the same anchor/byte limits, and the combined result is capped at 20.
 export function discoverReadPageLinks(pages: { text: string; finalUrl: string }[], base: URL): SiteMapLink[] {
-  const eligible = pages.slice(0, 6).filter((page) => {
+  const eligible = pages.slice(0, 8).filter((page) => {
     try { const url = new URL(page.finalUrl); return url.origin === base.origin && !url.search && !url.hash; } catch { return false; }
   });
   const readUrls = eligible.map(page => page.finalUrl);
