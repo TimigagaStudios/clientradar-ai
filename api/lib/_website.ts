@@ -10,7 +10,7 @@ import { safeWebGet } from './_safe-web.js';
 import { discoverLinkedPages, discoverReadPageLinks, withoutBlocks, type SiteMapLink } from './_site-map.js';
 import { parseRobots, robotsAllows } from './_robots.js';
 
-export type SitePageEvidence = { host: string; path: string; title: string | null; heading: string | null; emails: string[]; phones: string[] };
+export type SitePageEvidence = { host: string; path: string; title: string | null; heading: string | null; sectionHeadings: string[]; emails: string[]; phones: string[] };
 
 export interface WebsiteScan {
   url: string;
@@ -248,7 +248,21 @@ export function evidenceFromReadPages(pages: { text: string; finalUrl: string }[
     const title = firstTagText('title'); const heading = firstTagText('h1');
     const visible = visibleText(html);
     const clean = (value: string | null) => value ? value.replace(/[\x00-\x1f\x7f]/g, ' ').replace(/\s+/g, ' ').trim() || null : null;
-    result.push({ host: url.hostname, path: url.pathname || '/', title: clean(title), heading: clean(heading), emails: findEmails(visible, url.hostname).slice(0, 3), phones: findPhones(visible).slice(0, 3) });
+    // Up to three bounded H2 cues from this already-read page; not facts and
+    // never supplied to the model. CSS-hidden content cannot be detected here.
+    const sectionHeadings: string[] = []; let cursor = 0; let examined = 0;
+    while (cursor < lower.length && examined < 20 && sectionHeadings.length < 3) {
+      const start = lower.indexOf('<h2', cursor); if (start < 0) break;
+      const after = lower[start + 3]; if (after && !/[\s>]/.test(after)) { cursor = start + 3; continue; }
+      examined += 1; const openEnd = lower.indexOf('>', start + 3);
+      if (openEnd < 0 || openEnd - start > 2048) break;
+      const close = lower.indexOf('</h2', openEnd + 1);
+      if (close < 0 || close - openEnd > 4096 || !/^\s*>/.test(lower.slice(close + 4, close + 14))) break;
+      const value = clean(strip(html.slice(openEnd + 1, close), 140));
+      if (value && !sectionHeadings.includes(value)) sectionHeadings.push(value);
+      cursor = close + 4;
+    }
+    result.push({ host: url.hostname, path: url.pathname || '/', title: clean(title), heading: clean(heading), sectionHeadings, emails: findEmails(visible, url.hostname).slice(0, 3), phones: findPhones(visible).slice(0, 3) });
   }
   return result;
 }

@@ -12,7 +12,7 @@ export function publicDemo(input: unknown): Data {
   const content = object(input);
   const clean = pick(content, ['businessName', 'category', 'city', 'styleLevel', 'disclaimer']);
   // This public value is a renderer switch, never private planning metadata.
-  if (content.experience === 'beauty-visit-v1') clean.experience = content.experience;
+  if (typeof content.experience === 'string' && ['beauty-visit-v1', 'health-visit-v1', 'dining-plan-v1', 'property-plan-v1', 'retail-plan-v1', 'service-plan-v1'].includes(content.experience)) clean.experience = content.experience;
   for (const section of ['hero', 'about', 'closing']) clean[section] = pick(content[section], ['eyebrow', 'title', 'description', 'body', 'cta']);
   for (const section of ['services', 'highlights', 'process', 'sections']) clean[section] = items(content[section], ['title', 'body']);
   clean.faq = items(content.faq, ['question', 'answer']);
