@@ -8,6 +8,7 @@ import { buildDemoShare, deleteLeadDemo, describeDemoViews, demoStyleLevels, dem
 import type { SitePageEvidence } from '../lib/demo-factory';
 import ListPager, { usePagedList } from '../components/ui/ListPager';
 import QaCorrection from '../components/QaCorrection';
+import DemoStructureCheck from '../components/DemoStructureCheck';
 
 const parseDemoResponse = async (response: Response) => {
   const text = await response.text();
@@ -259,6 +260,7 @@ const Demos = () => {
               {job.qaStatus === 'stale' && <p className="mt-2 text-yellow-500">The content, saved lead or review age may have changed, or this is an older check. Recheck before relying on it.</p>}
               {job.qaStatus === 'error' && <p className="mt-2 text-red-500">The check failed. Recheck this demo.</p>}
               {job.qaStatus === 'unchecked' && <p className="mt-2">This demo has not been checked.</p>}
+              <DemoStructureCheck jobId={job.id} />
             </details>}
           </div>;
         })}</div>
@@ -393,9 +395,10 @@ const Demos = () => {
                       <span className="font-semibold text-[var(--text-primary)]">{page.host}{page.path}</span>
                       {page.title && <p>Page title: {page.title}</p>}
                       {page.heading && <p>Main heading: {page.heading}</p>}
+                      {page.sectionHeadings.length > 0 && <p>Section headings detected: {page.sectionHeadings.join(' | ')}</p>}
                       {page.emails.length > 0 && <p>Possible email: {page.emails.join(', ')}</p>}
                       {page.phones.length > 0 && <p>Possible phone: {page.phones.join(', ')}</p>}
-                      {!page.title && !page.heading && !page.emails.length && !page.phones.length && <p>No listed details detected in this limited extraction.</p>}
+                      {!page.title && !page.heading && !page.sectionHeadings.length && !page.emails.length && !page.phones.length && <p>No listed details detected in this limited extraction.</p>}
                     </li>)}</ul>
                   </details>}
                 </div>}
@@ -449,6 +452,7 @@ const Demos = () => {
                       {Array.isArray(readyJob.qa?.issues) && readyJob.qa.issues.length > 0 && <ul className="mt-2 list-disc pl-5 text-xs text-[var(--text-primary)]">{readyJob.qa.issues.map((issue: any, index: number) => <QaCorrection key={`${issue.code}-${issue.path}-${index}`} jobId={readyJob.id} fingerprint={readyJob.qa.fingerprint || ''} issue={issue} content={readyJob.qaContent} onSaved={refreshJobs} />)}</ul>}
                       {Array.isArray(readyJob.qa?.fixes) && readyJob.qa.fixes.length > 0 && <ul className="mt-2 list-disc pl-5 text-xs text-[var(--text-secondary)]">{readyJob.qa.fixes.map((fix: any, index: number) => <li key={`${fix.path}-${index}`}>{fix.description} ({fix.path})</li>)}</ul>}
                     </>}
+                    <DemoStructureCheck key={readyJob.id} jobId={readyJob.id} />
                   </section>
                 )}
                 {lead.demoLink && !readyJob && <p className="text-xs text-[var(--text-secondary)]">Quality review unavailable for this link. The job may be outside the loaded list.</p>}

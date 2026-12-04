@@ -1,5 +1,6 @@
 import { aiConfig } from './_ai-config.js';
 import { demoResponseText, parseDemoJson } from './_demo-json.js';
+import { industryPagePlan } from './_industry-plan.js';
 
 type DemoLead = {
   business_name: string;
@@ -23,6 +24,13 @@ export const TIER_LIMITS: Record<DemoStyleLevel, { services: number; highlights:
 
 // Chooses the business-type sample screen from the template or the lead category.
 export function showcaseKind(template: string, category: unknown): DemoShowcaseKind {
+  const explicit: Record<string, DemoShowcaseKind> = { dental: 'booking', salon: 'booking', restaurant: 'menu', 'real-estate': 'listings', 'professional-services': 'booking' };
+  if (explicit[template]) return explicit[template];
+  const profile = industryPagePlan(category).profile;
+  if (profile === 'Food and dining') return 'menu';
+  if (profile === 'Property and real estate') return 'listings';
+  if (profile === 'Retail and commerce') return 'products';
+  if (['Beauty and personal care', 'Dental', 'Healthcare', 'Professional and local services'].includes(profile)) return 'booking';
   const text = `${template} ${String(category || '')}`.toLowerCase();
   if (/real[- ]?estate|apartment|propert|realt|housing|lettings/.test(text)) return 'listings';
   if (/restaurant|cafe|coffee|food|bar\b|bakery|kitchen|grill|pizza|catering|eatery/.test(text)) return 'menu';

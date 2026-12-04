@@ -1,5 +1,6 @@
 import { generateDemoContent, showcaseKind, showcaseRule, splitTemplateKey, tierRules, TIER_LIMITS } from './demo-ai.js';
 import { industryPagePlan } from './_industry-plan.js';
+import { industryExperience } from './_industry-experience.js';
 import type { DemoShowcaseKind, DemoStyleLevel } from './demo-ai.js';
 import { recordTask } from './_team.js';
 import { describeDesign, loadEarlierDesigns, pickDesignDna } from './_design.js';
@@ -240,7 +241,7 @@ export async function processDemoJob(supabase: any, id: string, options: { recor
     const design = pickDesignDna({ seedText: `${id}:${(job.attempts || 0) + 1}`, category: lead.category, brandColors: scan ? [scan.accent, ...scan.colors].filter(Boolean) : undefined, brandDark: scan?.darkDesign, earlier: await loadEarlierDesigns(supabase, id) });
     const kind = showcaseKind(template, lead.category);
     const plan = industryPagePlan(lead.category);
-    const experience = level === 'ultra' && kind === 'booking' && (template === 'salon' || (plan.matched && plan.profile === 'Beauty and personal care')) ? 'beauty-visit-v1' : null;
+    const experience = industryExperience(template, lead.category, level, kind);
     const showcaseLimit = TIER_LIMITS[level].showcase;
     const fullPrompt = `${showcaseLimit > 0 ? `${stylePrompt}\n${showcaseRule(kind, showcaseLimit)}` : stylePrompt}\n${describeDesign(design)}`;
     // If the AI provider fails, the demo still completes with built-in text and records the reason.
