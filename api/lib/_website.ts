@@ -231,7 +231,7 @@ const strip = (value: string | undefined | null, max: number) => (value ? decode
 // Extract text contacts only; links and hidden/script content are not proof.
 export function evidenceFromReadPages(pages: { text: string; finalUrl: string }[]): SitePageEvidence[] {
   const result: SitePageEvidence[] = []; const seen = new Set<string>();
-  for (const page of pages.slice(0, 6)) {
+  for (const page of pages.slice(0, 8)) {
     let url: URL; try { url = new URL(page.finalUrl); } catch { continue; }
     if (!['http:', 'https:'].includes(url.protocol) || url.username || url.password || url.port || url.search || url.hash || url.pathname.length > 200) continue;
     const key = `${url.origin}${url.pathname}`; if (seen.has(key)) continue; seen.add(key);
@@ -302,10 +302,10 @@ export async function scanWebsite(address: string | null | undefined, options: {
   const alreadyRead = [base.toString(), ...pages.filter((page): page is { text: string; finalUrl: string } => Boolean(page)).map((page) => page.finalUrl)];
   if (options.discoverMore) {
     const attempted = new Set([base.pathname, ...extraPages.map((url) => url.pathname)]);
-    const candidates = discoverLinkedPages(html, base, alreadyRead).filter((item) =>
+    const candidateAllowed = (item: SiteMapLink) =>
       ['Services', 'Products', 'Pricing', 'Portfolio', 'Blog'].includes(item.kind) && !item.read && !attempted.has(item.path) &&
-      !/(?:^|\/)(?:logout|sign-?out|delete|remove|reset|unsubscribe|checkout|cart|admin|account|auth|login|session|token|register|api)(?:\/|$|[-_.])/i.test(item.path)
-    );
+      !item.path.includes('%') && !/(?:^|\/)(?:logout|sign-?out|delete|remove|reset|unsubscribe|checkout|cart|admin|account|auth|login|session|token|register|api)(?:\/|$|[-_.])/i.test(item.path);
+    const candidates = discoverLinkedPages(html, base, alreadyRead).filter(candidateAllowed);
     if (!candidates.length) extraPagesStatus = 'no_candidates';
     else {
       const robots = await safeWebGet(new URL('/robots.txt', base.origin), { timeoutMs: 1500, maxBytes: 524288, types: ['text/plain'], agent: AGENT, allowHttp: true, siteHost: base.hostname, noRedirect: true, reportNotFound: true }).catch(() => null);
@@ -314,8 +314,17 @@ export async function scanWebsite(address: string | null | undefined, options: {
       else {
         extraPagesStatus = 'attempted';
         const chosen = candidates.filter((item) => robotsAllows(policy, item.path)).slice(0, 3);
-        const fetched = await Promise.all(chosen.map((item) => safeWebGet(new URL(item.path, base.origin), { timeoutMs: 2000, maxBytes: 300000, types: ['text/html'], agent: AGENT, allowHttp: true, siteHost: base.hostname, noRedirect: true }).catch(() => null)));
+        chosen.forEach(item => attempted.add(item.path));
+        const fetchPages = (list: SiteMapLink[]) => Promise.all(list.map((item) => safeWebGet(new URL(item.path, base.origin), { timeoutMs: 2000, maxBytes: 300000, types: ['text/html'], agent: AGENT, allowHttp: true, siteHost: base.hostname, noRedirect: true }).catch(() => null)));
+        const fetched = await fetchPages(chosen);
         additional = fetched.filter((page): page is { text: string; finalUrl: string } => Boolean(page));
+        // At most two more links, found on successful additional reads. Apply
+        // the same exact-origin, no-query, action exclusion and robots policy.
+        // One bounded extra level only; never recurse after these reads.
+        const deep = discoverReadPageLinks(additional, base).filter(candidateAllowed).filter(item => robotsAllows(policy, item.path)).slice(0, 2);
+        deep.forEach(item => attempted.add(item.path));
+        const deeper = await fetchPages(deep);
+        additional.push(...deeper.filter((page): page is { text: string; finalUrl: string } => Boolean(page)));
       }
     }
   }

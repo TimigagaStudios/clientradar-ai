@@ -5,7 +5,7 @@ import { buildDemoSite, hasDesign, sitePages } from '../../shared/demo-site.js';
 
 type Finding = { code: string; message: string };
 export function inspectDemoStructure(content: unknown): { supported: boolean; pages: number; fingerprint: string | null; findings: Finding[]; limitations: string[] } {
-  const limitations = ['Does not verify business facts, image rights, live links, responsive layout, accessibility, or browser behavior.', 'Passing these limited checks does not mean the demo is ready to share or publish.'];
+  const limitations = ['This is a basic text inspection, not a browser, complete HTML parser, accessibility audit, or responsive layout test.', 'It does not verify business facts, image rights, live links, form behavior, security or legal compliance.', 'Passing these limited checks does not mean the demo is ready to share or publish.'];
   if (!hasDesign(content)) return { supported: false, pages: 0, fingerprint: null, findings: [{ code: 'legacy', message: 'Legacy demos do not use the static website renderer.' }], limitations };
   const files = buildDemoSite(content); const pages = sitePages(content);
   const findings: Finding[] = [];
@@ -23,6 +23,13 @@ export function inspectDemoStructure(content: unknown): { supported: boolean; pa
     }
     if (!/<meta\s+name="viewport"/i.test(html)) add('missing_viewport', 'A page is missing viewport metadata.');
     if (!/<html\s+lang=/i.test(html)) add('missing_language', 'A page is missing a language attribute.');
+    if (!/<title>[^<]+<\/title>/i.test(html)) add('missing_title', 'A page is missing a detectable document title.');
+    if (!/<h1\b/i.test(html)) add('missing_heading', 'A page is missing a detectable main heading.');
+    for (const image of html.matchAll(/<img\b[^>]*>/gi)) if (!/\balt\s*=\s*["']/i.test(image[0])) add('image_alt', 'An image lacks an alt attribute. Review all image descriptions.');
+    for (const form of html.matchAll(/<form\b[^>]*>/gi)) {
+      if (!/\bdata-demo-form\b/i.test(form[0])) add('form_review', 'A form was not recognized as a sample form and needs manual review.');
+      else add('sample_forms', 'Sample forms need review and a separately approved live setup.');
+    }
     if (/class="ph"/.test(html)) add('placeholders', 'Visible placeholders need owner review and replacement.');
     if (/Sample content:|Sample photo|Illustrative demo only/.test(html)) add('samples', 'Example content or sample images require owner review.');
   }
