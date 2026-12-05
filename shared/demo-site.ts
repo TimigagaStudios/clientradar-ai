@@ -5,6 +5,7 @@
 
 import { demoEmail, demoInstagram, demoPhone } from './demo-contacts.js';
 import { JOURNEYS } from './industry-experiences.js';
+import { readIndustryVisual } from './industry-visuals.js';
 
 export type SiteFiles = Record<string, string>;
 export type SitePage = { key: string; file: string; label: string };
@@ -114,6 +115,7 @@ function readContent(content: any) {
     level,
     multi: level === 'ultra',
     beautyVisit: content?.experience === 'beauty-visit-v1' && level === 'ultra' && kind === 'booking',
+    industryVisual: readIndustryVisual(content?.visualDirection, content?.experience, content?.showcase?.kind, level),
     journey,
     motion: true,
     rich: level !== 'mid',
@@ -309,6 +311,27 @@ function heroSection(model: Model) {
   return `<section class="hero hero-split" id="top"><div class="wrap hero-grid"><div class="rv">${eyebrow}${title}${lead}${buttons}${facts(model)}</div><div class="hero-art rv">${art(model, 1)}${model.category ? `<span class="chip chip-a">${esc(model.category)}</span>` : ''}${model.city ? `<span class="chip chip-b">${ICON.pin}${esc(model.city)}</span>` : ''}</div></div></section>`;
 }
 
+// Six opt-in industry openings use the same saved recipe and safe sample data,
+// but provide distinct structures. They never add business claims or real actions.
+function industryHero(model: Model) {
+  const visual = model.industryVisual;
+  if (!visual) return heroSection(model);
+  const eyebrow = `<p class="eyebrow">${esc(model.hero.eyebrow || model.category || 'Website concept')}</p>`;
+  const title = `<h1>${highlight(model, String(model.hero.title || model.name))}</h1>`;
+  const lead = model.hero.description ? `<p class="lead">${esc(model.hero.description)}</p>` : '';
+  const action = `<a class="btn" ${link(model, 'contact')}>${esc(model.hero.cta || 'Get in touch')}${ICON.arrow}</a>`;
+  const toShowcase = model.showcase.length ? `<a class="btn btn-ghost" ${link(model, 'showcase')}>${esc(model.kind === 'booking' ? 'View examples' : SHOWCASE[model.kind].nav)}${ICON.arrow}</a>` : `<a class="btn btn-ghost" ${link(model, 'services')}>Explore services${ICON.arrow}</a>`;
+  const sampleRows = model.showcase.slice(0, 3).map(item => `<li><strong>${esc(item.title)}</strong>${item.subtitle ? `<span>${esc(item.subtitle)}</span>` : ''}</li>`).join('');
+  const exampleList = sampleRows ? `<p class="ind-sample">Illustrative examples - confirm before use</p><ul class="ind-items">${sampleRows}</ul>` : `<p class="ind-sample">${placeholder('Add confirmed details')}</p>`;
+  const artFrame = `<div class="ind-art">${art(model, 1)}</div>`;
+  if (visual.id === 'beauty-editorial-v1') return `<section class="hero ind-hero ind-beauty" id="top"><div class="wrap ind-beauty-grid"><div class="ind-copy rv"><p class="ind-kicker">Beauty concept</p>${eyebrow}${title}${lead}<div class="actions">${action}${toShowcase}</div></div><div class="ind-beauty-frame rv">${artFrame}<p class="ind-caption">A sample website experience</p></div></div></section>`;
+  if (visual.id === 'health-guide-v1') return `<section class="hero ind-hero ind-health" id="top"><div class="wrap ind-health-grid"><div class="ind-copy rv"><p class="ind-kicker">Information concept</p>${eyebrow}${title}${lead}<div class="actions">${action}${toShowcase}</div></div><aside class="ind-health-guide rv"><p class="ind-kicker">Patient journey concept</p><h2>Explore the example</h2><p>Information and services must be confirmed. This demo does not provide medical advice or make appointments.</p>${model.journey && model.showcase.length ? `<a class="ind-inline" ${link(model, model.journey.key)}>View sample journey${ICON.arrow}</a>` : ''}</aside></div></section>`;
+  if (visual.id === 'dining-menu-v1') return `<section class="hero ind-hero ind-dining" id="top"><div class="wrap"><div class="ind-dining-head rv"><p class="ind-kicker">Dining concept</p>${eyebrow}${title}${lead}<div class="actions">${toShowcase}${action}</div></div><div class="ind-dining-board rv">${artFrame}<div class="ind-board"><p class="ind-kicker">Sample menu</p><h2>Explore examples</h2>${exampleList}</div></div></div></section>`;
+  if (visual.id === 'property-feature-v1') return `<section class="hero ind-hero ind-property" id="top"><div class="wrap ind-property-grid"><div class="ind-copy rv"><p class="ind-kicker">Property concept</p>${eyebrow}${title}${lead}<div class="actions">${toShowcase}${action}</div></div><div class="ind-property-feature rv">${artFrame}<div class="ind-feature-caption"><p class="ind-kicker">Sample listing</p>${exampleList}</div></div></div></section>`;
+  if (visual.id === 'retail-storefront-v1') return `<section class="hero ind-hero ind-retail" id="top"><div class="wrap"><div class="ind-retail-head rv"><p class="ind-kicker">Retail concept</p>${eyebrow}${title}${lead}<div class="actions">${toShowcase}${action}</div></div><div class="ind-retail-shelf rv">${artFrame}<div class="ind-retail-info"><p class="ind-kicker">Sample collection</p><h2>Explore examples</h2>${exampleList}</div></div></div></section>`;
+  return `<section class="hero ind-hero ind-service" id="top"><div class="wrap ind-service-grid"><div class="ind-copy rv"><p class="ind-kicker">Service studio concept</p>${eyebrow}${title}${lead}<div class="actions">${action}${toShowcase}</div></div><aside class="ind-service-board rv"><p class="ind-kicker">A sample project journey</p><h2>Explore the concept</h2><p>Services, scope and next steps require confirmation.</p>${model.journey && model.showcase.length ? `<a class="ind-inline" ${link(model, model.journey.key)}>View sample project${ICON.arrow}</a>` : ''}</aside></div></section>`;
+}
+
 function aboutSection(model: Model) {
   const title = model.about.title || `About ${model.name}`;
   const body = `<p class="lead">${esc(model.about.body || '')}</p>${aboutFacts(model)}`;
@@ -434,7 +457,7 @@ function pageBody(model: Model, key: string) {
   const home = model.order[0] === 'services' || model.order[0] === 'highlights'
     ? [highlightsSection(model), servicesSection(model, 3), aboutSection(model)]
     : [aboutSection(model), servicesSection(model, 3), highlightsSection(model)];
-  return heroSection(model) + marquee(model) + home.join('') + ctaStrip(model) + closingSection(model, false);
+  return (model.industryVisual ? industryHero(model) : heroSection(model)) + marquee(model) + home.join('') + ctaStrip(model) + closingSection(model, false);
 }
 
 // The premium finish shared by every level: depth, light, movement and clear calls to action.
@@ -545,7 +568,9 @@ function styles(model: Model) {
   const h1 = (min: number, vw: number, max: number) => `clamp(${(min * font.scale).toFixed(2)}rem, ${(vw * font.scale).toFixed(2)}vw, ${(max * font.scale).toFixed(2)}rem)`;
   const centered = model.align === 'center';
   const parts: string[] = [];
-  parts.push(`/* ${model.name}: design recipe ${model.heroKind} / ${model.fonts} / ${model.shape} / ${model.nav} / ${model.servicesKind} / ${model.highlightsKind} / ${model.closingKind} / ${model.art} */
+  // User-provided names must not terminate a CSS comment or inline style tag.
+  const commentName = model.name.replace(/[\x00-\x1f\x7f<>*\\/]/g, ' ');
+  parts.push(`/* ${commentName}: design recipe ${model.heroKind} / ${model.fonts} / ${model.shape} / ${model.nav} / ${model.servicesKind} / ${model.highlightsKind} / ${model.closingKind} / ${model.art} */
 :root{--bg:${bg};--surface:${surface};--text:${text};--muted:${muted};--accent:${accent};--on-accent:${model.onAccent};--alt:${alt};--line:${text}26;--radius:${shape.radius};--radius-big:${shape.big};--radius-btn:${shape.button};--font-head:${font.head};--font-body:${font.body};--head-weight:${font.weight};--head-track:${font.track}}
 *,*::before,*::after{box-sizing:border-box}
 html{scroll-behavior:smooth;-webkit-text-size-adjust:100%}
@@ -659,6 +684,12 @@ p{margin:0}
   if (model.closingKind === 'split') parts.push('.closing-split .two{align-items:start}.closing-split .contact-list{margin-top:0}.closing-split .contact-list li{padding:14px 0;border-bottom:1px solid var(--line)}.closing-split .form{margin-top:28px}');
 
   parts.push(premium(model));
+  if (model.industryVisual) parts.push(`
+/* Versioned industry openings, responsive and independent of journey logic. */
+.ind-hero{padding:48px 0 56px;overflow:hidden}.ind-hero h1{overflow-wrap:anywhere}.ind-hero h2{font-size:clamp(1.45rem,3vw,2.3rem);line-height:1.12}.ind-copy{min-width:0}.ind-kicker{font-size:.72rem;font-weight:700;letter-spacing:.14em;text-transform:uppercase;margin:0 0 20px;color:var(--text)}.ind-hero .actions{margin-top:28px}.ind-art{position:relative;overflow:hidden;min-height:260px;aspect-ratio:4/3;background:var(--alt)}.ind-art .art{position:absolute;inset:0;object-fit:cover}.ind-caption,.ind-sample{font-size:.8rem;line-height:1.5;color:var(--text);margin:12px 0}.ind-items{list-style:none;padding:0;margin:14px 0 0}.ind-items li{display:flex;flex-wrap:wrap;gap:6px 16px;justify-content:space-between;padding:12px 0;border-top:1px solid var(--line);overflow-wrap:anywhere}.ind-items li span{color:var(--text);font-size:.85rem}.ind-inline{display:inline-flex;align-items:center;gap:10px;font-weight:700;margin-top:20px;text-decoration:underline;text-underline-offset:.2em}.ind-inline svg{width:18px}.ind-beauty-grid,.ind-health-grid,.ind-property-grid,.ind-service-grid{display:grid;gap:38px;align-items:center}.ind-beauty{background:var(--alt)}.ind-beauty-frame{padding:12px;background:var(--bg);border:1px solid var(--line)}.ind-beauty .ind-art{aspect-ratio:4/5}.ind-beauty .ind-caption{padding:0 6px}.ind-health-guide,.ind-service-board{padding:28px;border:1px solid var(--line);background:var(--surface)}.ind-health-guide{border-top:5px solid var(--accent)}.ind-health-guide p,.ind-service-board p{color:var(--text)}.ind-dining{background:var(--alt)}.ind-dining-head{text-align:center;max-width:760px;margin:auto}.ind-dining-head .lead{margin-left:auto;margin-right:auto}.ind-dining-head .actions{justify-content:center}.ind-dining-board{display:grid;margin-top:40px;background:var(--bg);border:1px solid var(--line)}.ind-board{padding:28px}.ind-property-feature{position:relative;border:1px solid var(--line);background:var(--surface)}.ind-property-feature .ind-art{aspect-ratio:3/2}.ind-feature-caption{padding:20px 24px}.ind-feature-caption .ind-kicker{margin-bottom:8px}.ind-retail-head{max-width:840px}.ind-retail-shelf{display:grid;gap:0;margin-top:40px;border:1px solid var(--line)}.ind-retail-info{padding:28px;background:var(--surface)}.ind-retail .ind-art{aspect-ratio:1/1}.ind-service{background:var(--alt)}.ind-service-board{border-left:6px solid var(--accent)}
+@media(min-width:860px){.ind-hero{padding:84px 0 96px}.ind-beauty-grid{grid-template-columns:1.05fr .75fr;gap:10%}.ind-health-grid{grid-template-columns:1.25fr .75fr;gap:8%}.ind-dining-board{grid-template-columns:1.2fr 1fr}.ind-dining-board .ind-art{height:100%}.ind-board{padding:48px}.ind-property-grid{grid-template-columns:.85fr 1.15fr;gap:7%}.ind-retail-shelf{grid-template-columns:1fr 1fr}.ind-retail-info{padding:48px;align-content:center}.ind-service-grid{grid-template-columns:1.15fr .85fr;gap:10%}.ind-health-guide,.ind-service-board{padding:44px}}
+`);
+
   if (model.motion) parts.push('.js .rv{opacity:0;transform:translateY(18px);transition:opacity .6s ease,transform .6s ease}.js .rv.in{opacity:1;transform:none}@media(prefers-reduced-motion:reduce){.js .rv{opacity:1;transform:none;transition:none}html{scroll-behavior:auto}}');
   return parts.join('\n');
 }
