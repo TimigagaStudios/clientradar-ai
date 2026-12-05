@@ -31,7 +31,7 @@ export type DemoJob = {
   firstViewedAt: string | null;
   websiteAnalysis: { status: 'partial' | 'unavailable' | 'not_provided'; checkedAt: string | null; pagesRead: string[]; linkedPages: { path: string; label: string; kind: string; read: boolean }[]; sourcePages: SitePageEvidence[]; discoveryOutcomes: DiscoveryOutcome[]; extraPagesStatus: 'not_requested' | 'no_candidates' | 'robots_unavailable' | 'attempted'; industryPlan: { profile: string; matched: boolean; suggestedPages: string[] } | null; presentation: SitePresentation | null } | null;
   qaStatus: 'checked' | 'unchecked' | 'stale' | 'error';
-  qa: { fingerprint?: string; checkedAt?: string; issues?: { code: string; path: string; message: string }[]; fixes?: { path: string; description: string }[]; agent?: { websiteStatus?: string; websiteCheckedAt?: string } } | null;
+  qa: { fingerprint?: string; checkedAt?: string; issues?: { code: string; path: string; message: string }[]; fixes?: { path: string; description: string }[]; agent?: { websiteStatus?: string; websiteCheckedAt?: string }; artifact?: { status?: string; fingerprint?: string | null; pages?: number } } | null;
   qaContent: Record<string, unknown> | null;
 };
 
