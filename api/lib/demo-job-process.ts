@@ -2,6 +2,7 @@ import { generateDemoContent, showcaseKind, showcaseRule, splitTemplateKey, tier
 import { industryPagePlan } from './_industry-plan.js';
 import { industryExperience } from './_industry-experience.js';
 import { visualForExperience } from '../../shared/industry-visuals.js';
+import { SAMPLE_PLANNER_VERSION } from '../../shared/sample-planner.js';
 import { sitePresentation } from './_site-presentation.js';
 import type { DemoShowcaseKind, DemoStyleLevel } from './demo-ai.js';
 import { recordTask } from './_team.js';
@@ -265,7 +266,7 @@ export async function processDemoJob(supabase: any, id: string, options: { recor
       city: lead.city || '',
       templateKey: template,
       styleLevel: level,
-      ...(experience ? { experience } : {}),
+      ...(experience ? { experience, samplePlanner: SAMPLE_PLANNER_VERSION } : {}),
       ...(visualDirection ? { visualDirection } : {}),
       generatedBy: generated ? 'ai' : 'fallback',
       websiteAnalysis: { status: scan ? 'partial' : lead.website ? 'unavailable' : 'not_provided', checkedAt: new Date().toISOString(), pagesRead: scan?.pagesRead || [], linkedPages: scan?.linkedPages || [], sourcePages: scan?.sourcePages || [], discoveryOutcomes: scan?.discoveryOutcomes || [], extraPagesStatus: scan?.extraPagesStatus || 'not_requested', industryPlan: plan, presentation: sitePresentation(scan) },
