@@ -13,6 +13,8 @@ import DemoArtifactSummary from '../components/DemoArtifactSummary';
 import DemoManualReview from '../components/DemoManualReview';
 import DemoWebsiteComparison from '../components/DemoWebsiteComparison';
 import DemoResearchNotes from '../components/DemoResearchNotes';
+import OwnerIndustryOverview from '../components/OwnerIndustryOverview';
+import OwnerDemoEditor from '../components/OwnerDemoEditor';
 
 const parseDemoResponse = async (response: Response) => {
   const text = await response.text();
@@ -265,8 +267,10 @@ const Demos = () => {
               {job.qaStatus === 'stale' && <p className="mt-2 text-yellow-500">The content, generated files, saved lead or review age may have changed, or this is an older check. Recheck before relying on it.</p>}
               {job.qaStatus === 'error' && <p className="mt-2 text-red-500">The check failed. Recheck this demo.</p>}
               {job.qaStatus === 'unchecked' && <p className="mt-2">This demo has not been checked.</p>}
+              {job.qaStatus === 'checked' && <OwnerDemoEditor key={`edit-${job.id}`} jobId={job.id} fingerprint={job.qa?.fingerprint || ''} content={job.qaContent} onSaved={refreshJobs} />}
               <DemoManualReview key={job.id} jobId={job.id} review={job.qaManual} onSaved={refreshJobs} />
               <DemoStructureCheck jobId={job.id} />
+              <OwnerIndustryOverview key={job.id} jobId={job.id} />
             </details>}
           </div>;
         })}</div>
@@ -461,8 +465,10 @@ const Demos = () => {
                       {Array.isArray(readyJob.qa?.issues) && readyJob.qa.issues.length > 0 && <ul className="mt-2 list-disc pl-5 text-xs text-[var(--text-primary)]">{readyJob.qa.issues.map((issue: any, index: number) => <QaCorrection key={`${issue.code}-${issue.path}-${index}`} jobId={readyJob.id} fingerprint={readyJob.qa.fingerprint || ''} issue={issue} content={readyJob.qaContent} onSaved={refreshJobs} />)}</ul>}
                       {Array.isArray(readyJob.qa?.fixes) && readyJob.qa.fixes.length > 0 && <ul className="mt-2 list-disc pl-5 text-xs text-[var(--text-secondary)]">{readyJob.qa.fixes.map((fix: any, index: number) => <li key={`${fix.path}-${index}`}>{fix.description} ({fix.path})</li>)}</ul>}
                     </>}
+                    {readyJob.qaStatus === 'checked' && <OwnerDemoEditor key={`edit-${readyJob.id}`} jobId={readyJob.id} fingerprint={readyJob.qa?.fingerprint || ''} content={readyJob.qaContent} onSaved={refreshJobs} />}
                     <DemoManualReview key={readyJob.id} jobId={readyJob.id} review={readyJob.qaManual} onSaved={refreshJobs} />
                     <DemoStructureCheck key={readyJob.id} jobId={readyJob.id} />
+                    <OwnerIndustryOverview key={readyJob.id} jobId={readyJob.id} />
                   </section>
                 )}
                 {lead.demoLink && !readyJob && <p className="text-xs text-[var(--text-secondary)]">Quality review unavailable for this link. The job may be outside the loaded list.</p>}

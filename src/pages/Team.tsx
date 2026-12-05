@@ -163,18 +163,18 @@ const Team = () => {
             <span className="flex flex-wrap items-center gap-2">
               <span className="text-lg font-black text-[var(--text-primary)]">{agent.name}</span>
               <span className={cn('px-2.5 py-0.5 rounded-full text-[11px] font-bold border', active ? 'bg-green-500/10 text-green-500 border-green-500/20' : 'bg-slate-500/10 text-[var(--text-secondary)] border-slate-500/20')}>
-                {active ? 'Active' : 'Planned'}
+                {active ? (['reporting','social-content'].includes(agent.key) ? 'Manual helper' : 'Active') : 'Planned'}
               </span>
             </span>
             <span className="block text-sm text-[var(--text-secondary)] mt-0.5">{agent.role}</span>
             {active ? (
               <span className="block text-sm text-[var(--text-primary)] mt-3">
-                {agent.lastSummary ? <>{agent.lastSummary}</> : <span className="text-[var(--text-secondary)]">No recorded work yet.</span>}
+                {['reporting','social-content'].includes(agent.key) ? agent.stageNote : agent.lastSummary ? <>{agent.lastSummary}</> : <span className="text-[var(--text-secondary)]">No recorded work yet.</span>}
               </span>
             ) : (
               <span className="block text-sm text-[var(--text-secondary)] mt-3">{agent.stageNote}</span>
             )}
-            {active && (
+            {active && !['reporting','social-content'].includes(agent.key) && (
               <span className="flex flex-wrap gap-x-4 gap-y-1 mt-3 text-xs text-[var(--text-secondary)]">
                 <span><b className="text-[var(--text-primary)]">{agent.done}</b> done</span>
                 <span><b className="text-[var(--text-primary)]">{agent.failed}</b> failed</span>
@@ -187,6 +187,8 @@ const Team = () => {
         {open && (
           <div className="mt-5 pt-5 border-t border-slate-500/15 space-y-4">
             <p className="text-sm text-[var(--text-primary)] leading-relaxed">{agent.job}</p>
+            {agent.key === 'social-content' && <Link to="/content-studio" className="inline-block text-sm font-bold underline text-[var(--accent)]">Open content studio</Link>}
+            {agent.key === 'reporting' && <Link to="/industry-insights" className="inline-block text-sm font-bold underline text-[var(--accent)]">Open industry report</Link>}
             <Chips title="Tools" items={agent.tools} />
             <Chips title="Can see" items={agent.dataAccess} />
             <Chips title="Needs your approval for" items={agent.needsApproval} />
@@ -205,7 +207,7 @@ const Team = () => {
         <div>
           <h1 className="text-3xl font-black text-[var(--text-primary)] tracking-tight">AI Team</h1>
           <p className="text-[var(--text-secondary)] mt-1">
-            {loading && !agents.length ? 'Loading your team...' : `${activeCount} of ${agents.length} agents active - ${doneCount} ${doneCount === 1 ? 'task' : 'tasks'} completed`}
+            {loading && !agents.length ? 'Loading your team...' : `${activeCount} of ${agents.length} team features active (including manual helpers) - ${doneCount} ${doneCount === 1 ? 'task' : 'tasks'} completed`}
           </p>
         </div>
         <button type="button" onClick={() => void load()} disabled={loading} className="neo-card px-4 py-3 inline-flex items-center gap-2 text-sm font-semibold text-[var(--text-primary)] self-start md:self-auto disabled:opacity-60">
