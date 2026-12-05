@@ -9,6 +9,7 @@ import { checkDemoWithSources, evidenceDemoStatus, recordDemoCheck } from './lib
 import { publicDemo } from './lib/_public-demo.js';
 import { buildDemoSite, hasDesign } from '../shared/demo-site.js';
 import { inspectDemoStructure } from './lib/_demo-structure.js';
+import { manualReviewState, saveManualReview, clearManualReview, validManualChecks } from './lib/_manual-demo-review.js';
 
 const TEMPLATE_KEYS = ['auto', 'dental', 'restaurant', 'real-estate', 'salon', 'professional-services'];
 
@@ -136,7 +137,11 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       const offset = Number.isInteger(offsetValue) && offsetValue >= 0 ? offsetValue : 0;
       const { data, error } = await supabase.from('demo_jobs').select('*, leads(*)').order('created_at', { ascending: false }).order('id', { ascending: false }).range(offset, offset + 99);
       if (error) return res.status(500).json({ success: false, error: error.message });
-      return res.status(200).json({ success: true, data: (data || []).map((job: any) => ({ ...job, qaStatus: evidenceDemoStatus(job.content, job.leads) })) });
+      res.setHeader('Cache-Control', 'private, no-store');
+      return res.status(200).json({ success: true, data: (data || []).map((job: any) => {
+        const qaStatus = evidenceDemoStatus(job.content, job.leads);
+        return { ...job, qaStatus, qaManual: manualReviewState(job.id, job.content, job.leads, new Date(), job.status === 'ready' ? qaStatus : 'unchecked') };
+      }) });
     }
     if (req.method === 'POST' && req.body?.action === 'view') {
       // Public: the demo page reports that a visitor opened it. Counted in content.stats; views closer than 5 seconds apart count once.
@@ -159,6 +164,33 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
 
     // Master Agent voice (kept here so no extra server function is needed).
     if (req.method === 'POST' && req.body?.action === 'speak') return handleSpeak(req, res);
+
+    if (req.method === 'POST' && (req.body?.action === 'qa-manual-review' || req.body?.action === 'qa-manual-clear')) {
+      if (!(await requireOwner(req, res))) return;
+      if (process.env.API_AUTH_DISABLED === 'true' || req.body?.confirm !== true) return res.status(403).json({ success: false, error: 'An authenticated owner must explicitly confirm this action.' });
+      const jobId = typeof req.body?.jobId === 'string' ? req.body.jobId : '';
+      const binding = typeof req.body?.binding === 'string' ? req.body.binding : '';
+      if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(jobId) || !/^[a-f0-9]{64}$/.test(binding)) return res.status(400).json({ success: false, error: 'A valid demo and review snapshot are required.' });
+      const { data: job, error: readError } = await supabase.from('demo_jobs').select('id,lead_id,status,content,leads(*)').eq('id', jobId).maybeSingle();
+      if (readError) return res.status(500).json({ success: false, error: 'Could not read this demo review.' });
+      if (!job) return res.status(404).json({ success: false, error: 'Demo not found.' });
+      if (req.body.action === 'qa-manual-review' && job.status !== 'ready') return res.status(409).json({ success: false, error: 'Only generated demos can be reviewed.' });
+      const state = manualReviewState(job.id, job.content, job.leads, new Date(), job.status === 'ready' ? undefined : 'unchecked');
+      let content: Record<string, unknown>;
+      if (req.body.action === 'qa-manual-review') {
+        if (!validManualChecks(req.body.checks)) return res.status(400).json({ success: false, error: 'All review statements must be explicitly selected.' });
+        if (!state.token || state.token !== binding) return res.status(409).json({ success: false, error: 'The review snapshot changed or is unavailable. Recheck and review it again.' });
+        content = saveManualReview(job.content, binding);
+      } else {
+        const existing = job.content?.qa?.manualReview;
+        if (existing?.binding !== binding || typeof req.body.reviewedAt !== 'string' || existing?.reviewedAt !== req.body.reviewedAt) return res.status(409).json({ success: false, error: 'The saved checklist changed. Reload before clearing it.' });
+        content = clearManualReview(job.content);
+      }
+      const { data: saved, error: saveError } = await supabase.from('demo_jobs').update({ content }).eq('id', jobId).eq('status', job.status).eq('content', JSON.stringify(job.content)).select('id');
+      if (saveError) return res.status(500).json({ success: false, error: 'Could not save the checklist.' });
+      if (!saved?.length) return res.status(409).json({ success: false, error: 'Demo changed while saving. Reload and review again.' });
+      return res.status(200).json({ success: true, data: { id: jobId, qaManual: manualReviewState(job.id, content, job.leads, new Date(), job.status === 'ready' ? undefined : 'unchecked') } });
+    }
 
     if (req.method === 'POST' && req.body?.action === 'qa-correct') {
       if (!(await requireOwner(req, res))) return;

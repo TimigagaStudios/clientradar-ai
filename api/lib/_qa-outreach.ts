@@ -1,6 +1,7 @@
 import { createHash } from 'node:crypto';
 import { demoFingerprint } from './_demo-qa.js';
 import { qualityArtifact } from './_quality-artifact.js';
+import { manualReviewState } from './_manual-demo-review.js';
 import { evidenceDemoStatus, hasNonSamplePhotos } from './_qa-demo-agent.js';
 import { inspectQaMessage, type QaFinding } from './_qa-agent.js';
 import { recordTask } from './_team.js';
@@ -47,7 +48,7 @@ export async function reviewOutreachDemos(supabase: any, subject: string, body: 
     digestItems.push({ id: 'unknown', state: 'unchecked' });
   }
   for (const id of ids) {
-    const { data: job, error } = await supabase.from('demo_jobs').select('id,lead_id,status,content,leads(business_name,email,phone,website)').eq('id', id).maybeSingle();
+    const { data: job, error } = await supabase.from('demo_jobs').select('id,lead_id,status,content,leads(id,business_name,email,phone,website,city,category,instagram)').eq('id', id).maybeSingle();
     if (error) throw new Error('Could not check demo review status. No email was sent.');
     proofs.push(job ? { id, exists: true, status: job.status, content: job.content } : { id, exists: false });
     const artifact = job?.content ? qualityArtifact(job.content) : null;
@@ -58,6 +59,7 @@ export async function reviewOutreachDemos(supabase: any, subject: string, body: 
     // legacy photo or its own label does not establish permission to reuse it.
     if (hasNonSamplePhotos(job?.content) && !(Array.isArray(qa?.issues) && qa.issues.slice(0, 100).some((issue: any) => issue?.code === 'image_rights_need_review' && issue?.path === 'photos'))) issues.push('Confirm permission and usage rights for non-sample photos before sharing. A website image or own label does not prove rights. (photos)');
     if (job && scope.leadId && String(job.lead_id || '').toLowerCase() !== scope.leadId.toLowerCase()) issues.push('This demo is linked to a different lead. Confirm the recipient and demo.');
+    if (job && manualReviewState(job.id, job.content, job.leads, new Date(), state).status !== 'current') issues.unshift('No current owner checklist is recorded for this demo snapshot. A checklist does not replace factual verification or send approval.');
     const needsReview = state !== 'checked' || issues.length > 0;
     if (needsReview) demos.push({ demoId: id, state, issues });
     const lead = job?.leads;
