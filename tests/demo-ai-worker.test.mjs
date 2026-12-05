@@ -69,16 +69,16 @@ try {
   assert(!promptBody.includes('PRIVATE EXCERPT CUE'), 'private excerpts are never included in the AI prompt');
 
   reset(); row.leads.category = 'Hair salon'; await processDemoJob(db, id, { record: false });
-  assert.equal(row.content.experience, 'beauty-visit-v1'); assert.equal(row.content.showcase.kind, 'booking');
+  assert.equal(row.content.experience, 'beauty-visit-v1'); assert.equal(row.content.visualDirection, 'beauty-editorial-v1'); assert.equal(row.content.showcase.kind, 'booking');
   reset(); row.leads.category = ''; row.template_key = 'salon:ultra'; await processDemoJob(db, id, { record: false });
   assert.equal(row.content.experience, 'beauty-visit-v1', 'the explicit salon template also selects the sample journey');
   reset(); row.leads.category = 'Hair salon'; row.template_key = 'auto:hybrid'; await processDemoJob(db, id, { record: false });
-  assert.equal(row.content.experience, undefined, 'existing lower tiers do not add the multi-page experience');
+  assert.equal(row.content.experience, undefined, 'existing lower tiers do not add the multi-page experience'); assert.equal(row.content.visualDirection, undefined);
   reset(); row.leads.category = 'Restaurant'; await processDemoJob(db, id, { record: false });
-  assert.equal(row.content.experience, 'dining-plan-v1', 'new Ultra restaurants get the dining simulation');
-  for (const [category, experience, kind] of [['Dental clinic','health-visit-v1','booking'], ['Real estate agencies','property-plan-v1','listings'], ['Fashion boutiques','retail-plan-v1','products'], ['Accounting firms','service-plan-v1','booking']]) {
+  assert.equal(row.content.experience, 'dining-plan-v1', 'new Ultra restaurants get the dining simulation'); assert.equal(row.content.visualDirection, 'dining-menu-v1');
+  for (const [category, experience, kind, visual] of [['Dental clinic','health-visit-v1','booking','health-guide-v1'], ['Real estate agencies','property-plan-v1','listings','property-feature-v1'], ['Fashion boutiques','retail-plan-v1','products','retail-storefront-v1'], ['Accounting firms','service-plan-v1','booking','service-studio-v1']]) {
     reset(); row.leads.category = category; await processDemoJob(db, id, { record: false });
-    assert.equal(row.content.experience, experience, category); assert.equal(row.content.showcase.kind, kind, category);
+    assert.equal(row.content.experience, experience, category); assert.equal(row.content.showcase.kind, kind, category); assert.equal(row.content.visualDirection, visual, category);
   }
 
   calls = 0; globalThis.fetch = async () => { calls += 1; return payload('{"hero":{"title":"truncated"}', 'MAX_TOKENS'); };
