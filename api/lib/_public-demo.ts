@@ -1,4 +1,5 @@
 import { visualForExperience } from '../../shared/industry-visuals.js';
+import { SAMPLE_PLANNER_VERSION } from '../../shared/sample-planner.js';
 
 // Only fields needed by the public renderer may leave the server. Source
 // evidence, review data, prompts and internal metadata remain private.
@@ -16,6 +17,7 @@ export function publicDemo(input: unknown): Data {
   // This public value is a renderer switch, never private planning metadata.
   if (typeof content.experience === 'string' && ['beauty-visit-v1', 'health-visit-v1', 'dining-plan-v1', 'property-plan-v1', 'retail-plan-v1', 'service-plan-v1'].includes(content.experience)) clean.experience = content.experience;
   if (typeof content.visualDirection === 'string' && content.visualDirection === visualForExperience(clean.experience)) clean.visualDirection = content.visualDirection;
+  if (clean.experience && content.samplePlanner === SAMPLE_PLANNER_VERSION) clean.samplePlanner = SAMPLE_PLANNER_VERSION;
   for (const section of ['hero', 'about', 'closing']) clean[section] = pick(content[section], ['eyebrow', 'title', 'description', 'body', 'cta']);
   for (const section of ['services', 'highlights', 'process', 'sections']) clean[section] = items(content[section], ['title', 'body']);
   clean.faq = items(content.faq, ['question', 'answer']);
