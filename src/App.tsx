@@ -24,6 +24,8 @@ import OutreachDrafts from './pages/OutreachDrafts';
 import FollowUps from './pages/FollowUps';
 import Replies from './pages/Replies';
 import Team from './pages/Team';
+import IndustryInsights from './pages/IndustryInsights';
+import ContentStudio from './pages/ContentStudio';
 import Assistant from './pages/Assistant'; // âœ… NEW â€” Executive Agent home
 
 import { LeadProvider } from './context/LeadContext';
@@ -82,6 +84,8 @@ const App = () => {
               {/* âœ… (B) Dedicated assistant route (reachable from nav anytime) */}
               <Route path="/assistant" element={<RequireAuth><Layout><Assistant /></Layout></RequireAuth>} />
 
+              <Route path="/content-studio" element={<RequireAuth><Layout><ContentStudio /></Layout></RequireAuth>} />
+              <Route path="/industry-insights" element={<RequireAuth><Layout><IndustryInsights /></Layout></RequireAuth>} />
               <Route path="/team" element={<RequireAuth><Layout><Team /></Layout></RequireAuth>} />
               <Route path="/finder" element={<RequireAuth><Layout><LeadFinder /></Layout></RequireAuth>} />
               <Route path="/tracker" element={<RequireAuth><Layout><Tracker /></Layout></RequireAuth>} />

@@ -1,3 +1,4 @@
+import { loadIndustryReport } from './lib/_industry-report.js';
 import type { VercelRequest, VercelResponse } from '@vercel/node';
 import { requireUser, requireOwner } from './lib/auth.js';
 import { AGENTS, recordTask, teamClient } from './lib/_team.js';
@@ -897,8 +898,14 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       const supabase = teamClient();
       if (!supabase) return res.status(500).json({ success: false, error: 'Missing Supabase environment variables' });
       const action = req.body?.action;
-      const ownerActions = ['outreach-resolve', 'followup-resolve', 'outreach-reapprove', 'followup-reapprove', 'outreach-approve', 'outreach-send', 'outreach-retry', 'followup-approve', 'followup-send', 'followup-retry', 'reply-send', 'reply-resolve', 'demo-refresh-start'];
+      const ownerActions = ['outreach-resolve', 'followup-resolve', 'outreach-reapprove', 'followup-reapprove', 'outreach-approve', 'outreach-send', 'outreach-retry', 'followup-approve', 'followup-send', 'followup-retry', 'reply-send', 'reply-resolve', 'demo-refresh-start', 'industry-report'];
       if ((ownerActions.includes(action) || (action === 'autopilot' && req.body?.autoMinor === true)) && !(await requireOwner(req, res))) return;
+      if (action === 'industry-report') {
+        res.setHeader('Cache-Control', 'private, no-store');
+        if (process.env.API_AUTH_DISABLED === 'true') return res.status(403).json({ success: false, error: 'The owner report requires authentication.' });
+        try { return res.status(200).json({ success: true, data: await loadIndustryReport(supabase) }); }
+        catch { return res.status(503).json({ success: false, error: 'Could not load the report. No results were saved.' }); }
+      }
       if (action === 'autopilot') return await handleAutopilot(supabase, req, res);
       if (action === 'briefing') {
         // The opening briefing: important things first, memory of what was already said.

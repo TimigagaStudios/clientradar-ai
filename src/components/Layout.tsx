@@ -93,6 +93,8 @@ const Layout = ({ children }: { children: React.ReactNode }) => {
     { icon: Sparkles, label: 'AI Outreach', path: '/ai-outreach' },
     { icon: CheckSquare, label: 'Deals', path: '/deals' },
     { icon: BarChart3, label: 'Analytics', path: '/analytics' },
+    { icon: BarChart3, label: 'Industry Insights', path: '/industry-insights' },
+    { icon: FileText, label: 'Content Studio', path: '/content-studio' },
     { icon: Wallet, label: 'Tracker', path: '/tracker' },
     { icon: FileText, label: 'Invoices', path: '/invoices' },
     { icon: SettingsIcon, label: 'Settings', path: '/settings' },

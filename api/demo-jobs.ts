@@ -10,6 +10,7 @@ import { publicDemo } from './lib/_public-demo.js';
 import { buildDemoSite, hasDesign } from '../shared/demo-site.js';
 import { inspectDemoStructure } from './lib/_demo-structure.js';
 import { manualReviewState, saveManualReview, clearManualReview, validManualChecks } from './lib/_manual-demo-review.js';
+import { ownerWorkspace } from './lib/_owner-workspace.js';
 
 const TEMPLATE_KEYS = ['auto', 'dental', 'restaurant', 'real-estate', 'salon', 'professional-services'];
 
@@ -108,6 +109,18 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     if (req.method === 'GET') {
       const jobId = typeof req.query.jobId === 'string' ? req.query.jobId : '';
       const action = typeof req.query.action === 'string' ? req.query.action : '';
+      if (action === 'owner-workspace') {
+        res.setHeader('Cache-Control', 'private, no-store');
+        if (!(await requireOwner(req, res))) return;
+        if (process.env.API_AUTH_DISABLED === 'true') return res.status(403).json({ success: false, error: 'Owner workspace requires authentication.' });
+        if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(jobId)) return res.status(400).json({ success: false, error: 'A demo ID is required.' });
+        const { data: job, error } = await supabase.from('demo_jobs').select('id,lead_id,status,content,leads(id,business_name,category,city,email,phone,website,instagram)').eq('id', jobId).maybeSingle();
+        if (error) return res.status(500).json({ success: false, error: 'Could not load this owner view.' });
+        if (!job) return res.status(404).json({ success: false, error: 'Demo not found.' });
+        const view = ownerWorkspace(job);
+        if (!view) return res.status(409).json({ success: false, error: 'This demo or its linked lead is not available for this owner view.' });
+        return res.status(200).json({ success: true, data: view });
+      }
       if (action === 'export-access' || action === 'export' || action === 'structure-check') {
         res.setHeader('Cache-Control', 'private, no-store');
         if (!(await requireOwner(req, res))) return;
@@ -192,7 +205,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       return res.status(200).json({ success: true, data: { id: jobId, qaManual: manualReviewState(job.id, content, job.leads, new Date(), job.status === 'ready' ? undefined : 'unchecked') } });
     }
 
-    if (req.method === 'POST' && req.body?.action === 'qa-correct') {
+    if (req.method === 'POST' && (req.body?.action === 'qa-correct' || req.body?.action === 'qa-edit')) {
       if (!(await requireOwner(req, res))) return;
       if (process.env.API_AUTH_DISABLED === 'true' || req.body?.confirm !== true) return res.status(403).json({ success: false, error: 'An authenticated owner must approve this correction.' });
       const jobId = typeof req.body?.jobId === 'string' ? req.body.jobId : '';
@@ -204,7 +217,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       if (!job) return res.status(404).json({ success: false, error: 'Demo not found.' });
       if (job.status !== 'ready' || evidenceDemoStatus(job.content, job.leads) !== 'checked' || job.content?.qa?.fingerprint !== req.body?.fingerprint) return res.status(409).json({ success: false, error: 'The review is not current. Recheck before editing.' });
       const issueMatches = (issue: any) => issue?.path === path || (issue?.code === 'missing_contact' && issue?.path === 'contact' && ['contact.email', 'contact.phone'].includes(path)) || (issue?.code === 'sample_showcase' && issue?.path === 'showcase' && /^showcase\.items\.(?:0|[1-9]\d?)\.(?:title|subtitle|detail)$/.test(path));
-      if (!Array.isArray(job.content.qa.issues) || !job.content.qa.issues.some(issueMatches)) return res.status(400).json({ success: false, error: 'This field is not part of the current review.' });
+      if (req.body.action === 'qa-correct' && (!Array.isArray(job.content.qa.issues) || !job.content.qa.issues.some(issueMatches))) return res.status(400).json({ success: false, error: 'This field is not part of the current review.' });
       let corrected: Record<string, unknown>;
       try { corrected = applyOwnerCorrection(job.content, path, value); } catch (error) { return res.status(400).json({ success: false, error: error instanceof Error ? error.message : 'Invalid correction.' }); }
       const content = await checkDemoWithSources(corrected, job.leads);
