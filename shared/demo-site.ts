@@ -6,6 +6,7 @@
 import { demoEmail, demoInstagram, demoPhone } from './demo-contacts.js';
 import { JOURNEYS } from './industry-experiences.js';
 import { readIndustryVisual } from './industry-visuals.js';
+import { samplePlanner } from './sample-planner.js';
 
 export type SiteFiles = Record<string, string>;
 export type SitePage = { key: string; file: string; label: string };
@@ -116,6 +117,7 @@ function readContent(content: any) {
     multi: level === 'ultra',
     beautyVisit: content?.experience === 'beauty-visit-v1' && level === 'ultra' && kind === 'booking',
     industryVisual: readIndustryVisual(content?.visualDirection, content?.experience, content?.showcase?.kind, level),
+    samplePlanner: samplePlanner(content?.experience, content?.showcase?.kind, level, content?.samplePlanner),
     journey,
     motion: true,
     rich: level !== 'mid',
@@ -390,6 +392,21 @@ function industryJourneySection(model: Model) {
   return `<section class="sec journey journey-${esc(plan.key)}" id="journey"><div class="wrap"><div class="journey-intro"><p class="eyebrow">Illustrative demo only</p><h2>${esc(plan.heading)}</h2><p>${esc(plan.description)}</p></div><div class="journey-grid"><div class="card journey-guide"><h3>How this example works</h3><ol>${plan.steps.map(step => `<li>${esc(step)}</li>`).join('')}</ol><p>${esc(plan.limit)}</p></div><div class="card form journey-form" data-journey-planner data-result="${esc(plan.result)}" data-extra="${esc(plan.extra)}"><h3>Try this example</h3><label>${esc(plan.selection)}<select data-journey-selection><option value="">Choose an example</option>${choices}</select></label>${extra}<button class="btn" type="button" data-journey-review>${esc(plan.action)}</button><p class="journey-result" data-journey-result role="status" aria-live="polite" hidden></p></div></div></div></section>`;
 }
 
+// Browser-only example. Fieldsets stay disabled until the local script is ready;
+// there is no form action, personal data field, checkout or network operation.
+function samplePlannerSection(model: Model) {
+  const plan = model.samplePlanner;
+  if (!plan) return '';
+  const options = model.showcase.map((item, index) => `<option value="${index}">${esc(item.title)}</option>`).join('');
+  const collection = plan.mode === 'collection';
+  const party = collection && model.kind === 'menu';
+  const preference = plan.mode === 'visit'
+    ? '<label>Preferred date (optional, not checked)<input type="date" data-p6-date></label><label>Preferred time of day (optional)<select data-p6-preference><option value="">No preference</option><option value="Morning">Morning</option><option value="Afternoon">Afternoon</option><option value="Evening">Evening</option></select></label>'
+    : plan.mode === 'project' ? '<label>Illustrative planning stage<select data-p6-preference><option value="">No stage selected</option><option value="Exploring">Exploring</option><option value="Planning">Planning</option><option value="Ready to discuss">Ready to discuss</option></select></label>' : '';
+  const builder = collection ? `<label>Quantity for this example<input type="number" min="1" max="20" step="1" value="1" data-p6-quantity></label><button class="btn btn-ghost" type="button" data-p6-add>Add example</button><div class="p6-collection"><h3>${esc(plan.collectionLabel)}</h3><p>Up to 10 different examples, with up to 20 of each.</p><ul data-p6-list aria-label="${esc(plan.collectionLabel)}"></ul><p data-p6-empty>No examples added yet.</p></div>${party ? '<label>Party size<input type="number" min="1" max="20" step="1" value="1" data-p6-party></label>' : ''}` : preference;
+  return `<section class="sec p6" id="journey"><div class="wrap"><div class="p6-intro"><p class="eyebrow">Illustrative demo only</p><h2>${esc(plan.heading)}</h2><p>${esc(plan.description)}</p></div><div class="p6-grid"><div class="card p6-guide"><h3>How the example works</h3><ol><li>Choose from unverified examples.</li><li>${collection ? 'Add or remove examples and adjust quantities.' : 'Optionally choose a preference.'}</li><li>Review or clear the sample plan.</li></ol><p>${esc(plan.limit)}</p><p>Choices stay on this page only and are lost when it is reloaded or closed.</p></div><div class="card p6-planner" data-p6-planner data-p6-mode="${plan.mode}" data-p6-limit="${esc(plan.limit)}"><h3>Try the sample planner</h3><p data-p6-nojs>Enable JavaScript to use this browser-only example. Nothing is submitted.</p><fieldset disabled class="form p6-controls" data-p6-controls><legend>Sample choices</legend><label>${esc(plan.selection)}<select data-p6-selection><option value="">Choose an example</option>${options}</select></label>${builder}<div class="p6-actions"><button class="btn" type="button" data-p6-review>Review sample plan</button><button class="btn btn-ghost" type="button" data-p6-clear>Clear choices</button></div></fieldset><p class="p6-status" role="status" aria-live="polite" data-p6-status></p><div class="p6-result" data-p6-result hidden><h3>Sample review - not a confirmation</h3><p data-p6-summary></p><p>${esc(plan.limit)}</p></div></div></div></div></section>`;
+}
+
 function faqSection(model: Model) {
   if (!model.faq.length) return '';
   return `<section class="sec faq" id="faq"><div class="wrap narrow">${head(model, 'FAQ', 'Common questions')}${model.faq.map((item, index) => `<details class="card rv"${index === 0 ? ' open' : ''}><summary>${esc(item.question)}</summary><p>${esc(item.answer)}</p></details>`).join('')}</div></section>`;
@@ -450,8 +467,8 @@ function pageBody(model: Model, key: string) {
   if (key === 'about') return title(model.name, model.about.title || 'About us') + aboutSection(model) + processSection(model) + closingSection(model, false);
   if (key === 'services') return title(model.category || 'Services', 'Services') + servicesSection(model) + highlightsSection(model) + closingSection(model, false);
   if (key === 'showcase') return title(model.name, SHOWCASE[model.kind].nav) + showcaseSection(model) + (model.beautyVisit && model.showcase.length ? `<section class="sec"><div class="wrap"><a class="btn" ${link(model, 'visit')}>Explore a sample visit${ICON.arrow}</a></div></section>` : model.journey && model.showcase.length ? `<section class="sec"><div class="wrap"><a class="btn" ${link(model, model.journey.key)}>${esc(model.journey.nav)}${ICON.arrow}</a></div></section>` : '');
-  if (key === 'visit' && model.beautyVisit && model.showcase.length) return title(model.name, 'Plan a visit') + beautyVisitSection(model);
-  if (model.journey && key === model.journey.key && model.showcase.length) return title(model.name, model.journey.nav) + industryJourneySection(model);
+  if (key === 'visit' && model.beautyVisit && model.showcase.length) return title(model.name, 'Plan a visit') + (model.samplePlanner ? samplePlannerSection(model) : beautyVisitSection(model));
+  if (model.journey && key === model.journey.key && model.showcase.length) return title(model.name, model.journey.nav) + (model.samplePlanner ? samplePlannerSection(model) : industryJourneySection(model));
   if (key === 'faq') return title(model.name, 'Questions and answers') + faqSection(model) + closingSection(model, false);
   if (key === 'contact') return title(model.name, 'Contact') + closingSection(model, true);
   const home = model.order[0] === 'services' || model.order[0] === 'highlights'
@@ -690,6 +707,9 @@ p{margin:0}
 @media(min-width:860px){.ind-hero{padding:84px 0 96px}.ind-beauty-grid{grid-template-columns:1.05fr .75fr;gap:10%}.ind-health-grid{grid-template-columns:1.25fr .75fr;gap:8%}.ind-dining-board{grid-template-columns:1.2fr 1fr}.ind-dining-board .ind-art{height:100%}.ind-board{padding:48px}.ind-property-grid{grid-template-columns:.85fr 1.15fr;gap:7%}.ind-retail-shelf{grid-template-columns:1fr 1fr}.ind-retail-info{padding:48px;align-content:center}.ind-service-grid{grid-template-columns:1.15fr .85fr;gap:10%}.ind-health-guide,.ind-service-board{padding:44px}}
 `);
 
+  if (model.samplePlanner) parts.push(`
+.p6-intro{max-width:740px}.p6-intro h2{margin:12px 0}.p6-intro p,.p6-guide p{color:var(--muted)}.p6-grid{display:grid;gap:20px;margin-top:28px}.p6-guide ol{padding-left:22px;margin:20px 0}.p6-guide li{margin:10px 0}.p6-guide p+p{margin-top:12px}.p6-planner{min-width:0}.p6-planner>h3{margin-bottom:10px}.p6-controls{min-width:0;border:0;padding:0;margin:20px 0 0}.p6-controls legend{font-weight:700;padding:0;margin-bottom:14px}.p6-controls:disabled{opacity:.7}.p6-collection{border:1px solid var(--line);padding:16px;overflow-wrap:anywhere}.p6-collection h3{font-size:1rem}.p6-collection p{font-size:.85rem;color:var(--muted);margin-top:6px}.p6-collection ul{list-style:none;padding:0;margin:0}.p6-collection li{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px;padding:12px 0;border-bottom:1px solid var(--line)}.p6-actions{display:flex;flex-wrap:wrap;gap:10px}.p6-status{margin-top:12px;overflow-wrap:anywhere}.p6-result{border:1px solid var(--accent);padding:16px;margin-top:16px;overflow-wrap:anywhere}.p6-result h3{font-size:1rem}.p6-result p{white-space:pre-line;margin-top:10px}.p6-controls button:focus-visible{outline:3px solid var(--accent);outline-offset:3px}@media(min-width:860px){.p6-grid{grid-template-columns:.8fr 1.2fr;align-items:start}}
+`);
   if (model.motion) parts.push('.js .rv{opacity:0;transform:translateY(18px);transition:opacity .6s ease,transform .6s ease}.js .rv.in{opacity:1;transform:none}@media(prefers-reduced-motion:reduce){.js .rv{opacity:1;transform:none;transition:none}html{scroll-behavior:auto}}');
   return parts.join('\n');
 }
@@ -841,6 +861,104 @@ const SCRIPT = `// Small behaviours: menu, gentle reveal on scroll, sample enqui
 })();
 `;
 
+// Added only to versioned sample planners. No storage, forms, fetch, or external action.
+const SAMPLE_PLANNER_SCRIPT = `
+(function () {
+  document.querySelectorAll('[data-p6-planner]').forEach(function (box) {
+    var controls = box.querySelector('[data-p6-controls]');
+    var select = box.querySelector('[data-p6-selection]');
+    var review = box.querySelector('[data-p6-review]');
+    var clear = box.querySelector('[data-p6-clear]');
+    var add = box.querySelector('[data-p6-add]');
+    var quantity = box.querySelector('[data-p6-quantity]');
+    var party = box.querySelector('[data-p6-party]');
+    var date = box.querySelector('[data-p6-date]');
+    var preference = box.querySelector('[data-p6-preference]');
+    var list = box.querySelector('[data-p6-list]');
+    var empty = box.querySelector('[data-p6-empty]');
+    var result = box.querySelector('[data-p6-result]');
+    var summary = box.querySelector('[data-p6-summary]');
+    var status = box.querySelector('[data-p6-status]');
+    var note = box.querySelector('[data-p6-nojs]');
+    var mode = box.getAttribute('data-p6-mode');
+    var selected = [];
+    if (!controls || !select || !review || !clear || !result || !summary || !status || !note) return;
+    if (mode === 'collection' && (!list || !empty || !quantity || !add)) return;
+    function message(text) { status.textContent = text; }
+    function invalidate() { result.hidden = true; summary.textContent = ''; }
+    function bounded(field) {
+      if (!field || !/^[0-9]+$/.test(field.value)) return null;
+      var n = Number(field.value);
+      return Number.isInteger(n) && n >= 1 && n <= 20 ? n : null;
+    }
+    function current() {
+      if (!select.value || select.selectedIndex < 1 || !/^[0-9]+$/.test(select.value)) return null;
+      return { key: select.value, title: select.options[select.selectedIndex].textContent };
+    }
+    function draw() {
+      if (!list || !empty) return;
+      while (list.firstChild) list.removeChild(list.firstChild);
+      selected.forEach(function (item) {
+        var li = document.createElement('li');
+        var text = document.createElement('span');
+        text.textContent = item.title + ' — quantity ' + item.count;
+        var remove = document.createElement('button');
+        remove.type = 'button'; remove.className = 'btn btn-sm btn-ghost';
+        remove.textContent = 'Remove';
+        remove.setAttribute('aria-label', 'Remove ' + item.title);
+        remove.addEventListener('click', function () {
+          selected = selected.filter(function (other) { return other.key !== item.key; });
+          invalidate(); draw(); message('Example removed. Nothing was sent.');
+          if (add) add.focus();
+        });
+        li.appendChild(text); li.appendChild(remove); list.appendChild(li);
+      });
+      empty.hidden = selected.length > 0;
+    }
+    if (add) add.addEventListener('click', function () {
+      var choice = current(); var count = bounded(quantity);
+      if (!choice) { message('Choose an example first. Nothing was sent.'); return; }
+      if (count === null) { message('Choose a whole quantity between 1 and 20. Nothing was sent.'); return; }
+      var existing = selected.find(function (item) { return item.key === choice.key; });
+      if (existing && existing.count + count > 20) { message('Each example is limited to 20. Remove it to start again.'); return; }
+      if (!existing && selected.length >= 10) { message('This sample is limited to 10 different examples.'); return; }
+      if (existing) existing.count += count;
+      else selected.push({ key: choice.key, title: choice.title, count: count });
+      invalidate(); draw(); message('Example added. Nothing was sent.');
+    });
+    review.addEventListener('click', function () {
+      var lines = [];
+      if (mode === 'collection') {
+        if (!selected.length) { invalidate(); message('Add at least one example first. Nothing was sent.'); return; }
+        if (party && bounded(party) === null) { invalidate(); message('Choose a whole party size between 1 and 20. Nothing was sent.'); return; }
+        selected.forEach(function (item) { lines.push(item.title + ' — quantity ' + item.count); });
+        if (party) lines.push('Party size: ' + bounded(party));
+      } else {
+        var choice = current();
+        if (!choice) { invalidate(); message('Choose an example first. Nothing was sent.'); return; }
+        if (date && !date.checkValidity()) { invalidate(); message('Choose a valid date or leave it blank. Nothing was sent.'); return; }
+        lines.push('Example: ' + choice.title);
+        if (date && date.value) lines.push('Preferred date, not checked: ' + date.value);
+        if (preference && preference.value) lines.push((mode === 'project' ? 'Planning stage: ' : 'Preferred time of day: ') + preference.options[preference.selectedIndex].textContent);
+      }
+      summary.textContent = lines.join('\\n'); result.hidden = false;
+      message('Sample review ready. Nothing was sent or confirmed.');
+    });
+    clear.addEventListener('click', function () {
+      selected = []; select.selectedIndex = 0;
+      if (quantity) quantity.value = '1'; if (party) party.value = '1';
+      if (date) date.value = ''; if (preference) preference.selectedIndex = 0;
+      invalidate(); draw(); message('Sample choices cleared. Nothing was sent.');
+    });
+    [select, quantity, party, date, preference].forEach(function (field) {
+      if (field) field.addEventListener('change', function () { invalidate(); message('Choices changed. Review again when ready.'); });
+      if (field) field.addEventListener('input', function () { invalidate(); });
+    });
+    draw(); note.hidden = true; controls.disabled = false;
+  });
+})();
+`;
+
 // Only used inside the app preview: page links ask the app to show another page.
 const PREVIEW_BRIDGE = `document.addEventListener('click', function (event) {
   var item = event.target && event.target.closest ? event.target.closest('a[data-page]') : null;
@@ -855,7 +973,7 @@ function document_(model: Model, page: SitePage, inline: boolean) {
   const title = page.key === 'home' ? `${model.name}${model.city ? ` | ${model.city}` : ''}` : `${page.label} | ${model.name}`;
   const description = String(model.hero.description || model.about.body || '').slice(0, 155);
   const css = inline ? `<style>${styles(model)}</style>` : '<link rel="stylesheet" href="css/styles.css">';
-  const script = inline ? `<script>${SCRIPT}${PREVIEW_BRIDGE}</script>` : '<script src="js/site.js" defer></script>';
+  const script = inline ? `<script>${SCRIPT}${model.samplePlanner ? SAMPLE_PLANNER_SCRIPT : ''}${PREVIEW_BRIDGE}</script>` : '<script src="js/site.js" defer></script>';
   return `<!doctype html>
 <html lang="en">
 <head>
@@ -906,7 +1024,7 @@ export function buildDemoSite(content: any): SiteFiles {
   const files: SiteFiles = {};
   pages.forEach((page) => { artCount = 0; files[page.file] = document_(model, page, false); });
   files['css/styles.css'] = `${styles(model)}\n`;
-  files['js/site.js'] = SCRIPT;
+  files['js/site.js'] = SCRIPT + (model.samplePlanner ? SAMPLE_PLANNER_SCRIPT : '');
   const slug = model.name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'demo-site';
   files['package.json'] = `${JSON.stringify({ name: slug, version: '1.0.0', private: true, description: `Website concept for ${model.name}`, scripts: { start: 'npx serve .' } }, null, 2)}\n`;
   files['.env.example'] = '# This website is plain HTML, CSS and JavaScript and needs no keys or secrets.\n# If a contact form service is added later, put its key NAME here and keep the value out of Git.\n';
@@ -929,6 +1047,7 @@ export function buildDemoSite(content: any): SiteFiles {
     model.showcase.length ? `- The ${SHOWCASE[model.kind].nav.toLowerCase()} section holds SAMPLE content. Replace it with real items.` : '',
     model.beautyVisit ? '- The visit planner is an illustrative browser-only interaction. It does not check availability or make a booking.' : '',
     model.journey ? '- The industry planner is a browser-only simulation. It does not send data, make bookings or orders, check stock or take payment.' : '',
+    ...(model.samplePlanner ? ['- Sample planner choices remain in the current page only and are lost when reloaded or closed. They are not checked, submitted or saved.'] : []),
     '- The forms are samples and send nothing. Connect them to an email or form service only after approval.',
     '- Confirm every statement with the business owner. Nothing here is a verified claim, award, review or price.',
     '',
