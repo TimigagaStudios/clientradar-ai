@@ -10,6 +10,7 @@ import ListPager, { usePagedList } from '../components/ui/ListPager';
 import QaCorrection from '../components/QaCorrection';
 import DemoStructureCheck from '../components/DemoStructureCheck';
 import DemoArtifactSummary from '../components/DemoArtifactSummary';
+import DemoManualReview from '../components/DemoManualReview';
 import DemoWebsiteComparison from '../components/DemoWebsiteComparison';
 import DemoResearchNotes from '../components/DemoResearchNotes';
 
@@ -264,6 +265,7 @@ const Demos = () => {
               {job.qaStatus === 'stale' && <p className="mt-2 text-yellow-500">The content, generated files, saved lead or review age may have changed, or this is an older check. Recheck before relying on it.</p>}
               {job.qaStatus === 'error' && <p className="mt-2 text-red-500">The check failed. Recheck this demo.</p>}
               {job.qaStatus === 'unchecked' && <p className="mt-2">This demo has not been checked.</p>}
+              <DemoManualReview key={job.id} jobId={job.id} review={job.qaManual} onSaved={refreshJobs} />
               <DemoStructureCheck jobId={job.id} />
             </details>}
           </div>;
@@ -459,6 +461,7 @@ const Demos = () => {
                       {Array.isArray(readyJob.qa?.issues) && readyJob.qa.issues.length > 0 && <ul className="mt-2 list-disc pl-5 text-xs text-[var(--text-primary)]">{readyJob.qa.issues.map((issue: any, index: number) => <QaCorrection key={`${issue.code}-${issue.path}-${index}`} jobId={readyJob.id} fingerprint={readyJob.qa.fingerprint || ''} issue={issue} content={readyJob.qaContent} onSaved={refreshJobs} />)}</ul>}
                       {Array.isArray(readyJob.qa?.fixes) && readyJob.qa.fixes.length > 0 && <ul className="mt-2 list-disc pl-5 text-xs text-[var(--text-secondary)]">{readyJob.qa.fixes.map((fix: any, index: number) => <li key={`${fix.path}-${index}`}>{fix.description} ({fix.path})</li>)}</ul>}
                     </>}
+                    <DemoManualReview key={readyJob.id} jobId={readyJob.id} review={readyJob.qaManual} onSaved={refreshJobs} />
                     <DemoStructureCheck key={readyJob.id} jobId={readyJob.id} />
                   </section>
                 )}
