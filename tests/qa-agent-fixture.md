@@ -26,9 +26,13 @@ printf 'db-uri = "postgres://%s@127.0.0.1:55438/postgres"\ndb-schemas = "qa_test
 # Wait for PostgREST to load its schema, then run each test once.
 QA_TEST_POSTGREST_URL=http://127.0.0.1:55433 node tests/qa-agent-batch-integration.test.mjs
 QA_TEST_POSTGREST_URL=http://127.0.0.1:55433 node tests/qa-agent-synthetic-integration.test.mjs
+QA_TEST_POSTGREST_URL=http://127.0.0.1:55433 node tests/owner-edit-postgrest.test.mjs
+QA_TEST_POSTGREST_URL=http://127.0.0.1:55433 node tests/industry-report-postgrest.test.mjs
 ```
 
 Stop both test processes and remove the disposable directory after testing.
 The tests use fixed IDs and need a fresh fixture for a rerun. They simulate
 provider responses and contain no real email send. They do not prove production
 configuration or permissions. Other unit tests mock the website entirely.
+
+The owner edit and industry report tests also use fake owner authentication and isolated fixtures; they do not establish real identity-provider or production security behavior. The separate `tests/workspace-fixture/verify.sql` is an experimental RLS model for an isolated cluster, not a migration and not connected to the app.
