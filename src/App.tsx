@@ -26,6 +26,7 @@ import Replies from './pages/Replies';
 import Team from './pages/Team';
 import IndustryInsights from './pages/IndustryInsights';
 import ContentStudio from './pages/ContentStudio';
+import WorkspaceDesk from './pages/WorkspaceDesk';
 import Assistant from './pages/Assistant'; // âœ… NEW â€” Executive Agent home
 
 import { LeadProvider } from './context/LeadContext';
@@ -85,6 +86,7 @@ const App = () => {
               <Route path="/assistant" element={<RequireAuth><Layout><Assistant /></Layout></RequireAuth>} />
 
               <Route path="/content-studio" element={<RequireAuth><Layout><ContentStudio /></Layout></RequireAuth>} />
+              <Route path="/workspace-desk" element={<RequireAuth><Layout><WorkspaceDesk /></Layout></RequireAuth>} />
               <Route path="/industry-insights" element={<RequireAuth><Layout><IndustryInsights /></Layout></RequireAuth>} />
               <Route path="/team" element={<RequireAuth><Layout><Team /></Layout></RequireAuth>} />
               <Route path="/finder" element={<RequireAuth><Layout><LeadFinder /></Layout></RequireAuth>} />
