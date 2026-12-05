@@ -1,3 +1,4 @@
+import { DESK_ACTIONS, ownerDesk } from './lib/_owner-desk.js';
 import { loadIndustryReport } from './lib/_industry-report.js';
 import type { VercelRequest, VercelResponse } from '@vercel/node';
 import { requireUser, requireOwner } from './lib/auth.js';
@@ -898,6 +899,12 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       const supabase = teamClient();
       if (!supabase) return res.status(500).json({ success: false, error: 'Missing Supabase environment variables' });
       const action = req.body?.action;
+      if (DESK_ACTIONS.includes(action)) {
+        res.setHeader('Cache-Control', 'private, no-store');
+        if (!(await requireOwner(req, res))) return;
+        return await ownerDesk(supabase, req, res);
+      }
+
       const ownerActions = ['outreach-resolve', 'followup-resolve', 'outreach-reapprove', 'followup-reapprove', 'outreach-approve', 'outreach-send', 'outreach-retry', 'followup-approve', 'followup-send', 'followup-retry', 'reply-send', 'reply-resolve', 'demo-refresh-start', 'industry-report'];
       if ((ownerActions.includes(action) || (action === 'autopilot' && req.body?.autoMinor === true)) && !(await requireOwner(req, res))) return;
       if (action === 'industry-report') {
