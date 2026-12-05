@@ -1,6 +1,7 @@
 import { generateDemoContent, showcaseKind, showcaseRule, splitTemplateKey, tierRules, TIER_LIMITS } from './demo-ai.js';
 import { industryPagePlan } from './_industry-plan.js';
 import { industryExperience } from './_industry-experience.js';
+import { visualForExperience } from '../../shared/industry-visuals.js';
 import { sitePresentation } from './_site-presentation.js';
 import type { DemoShowcaseKind, DemoStyleLevel } from './demo-ai.js';
 import { recordTask } from './_team.js';
@@ -243,6 +244,7 @@ export async function processDemoJob(supabase: any, id: string, options: { recor
     const kind = showcaseKind(template, lead.category);
     const plan = industryPagePlan(lead.category);
     const experience = industryExperience(template, lead.category, level, kind);
+    const visualDirection = visualForExperience(experience);
     const showcaseLimit = TIER_LIMITS[level].showcase;
     const fullPrompt = `${showcaseLimit > 0 ? `${stylePrompt}\n${showcaseRule(kind, showcaseLimit)}` : stylePrompt}\n${describeDesign(design)}`;
     // If the AI provider fails, the demo still completes with built-in text and records the reason.
@@ -264,6 +266,7 @@ export async function processDemoJob(supabase: any, id: string, options: { recor
       templateKey: template,
       styleLevel: level,
       ...(experience ? { experience } : {}),
+      ...(visualDirection ? { visualDirection } : {}),
       generatedBy: generated ? 'ai' : 'fallback',
       websiteAnalysis: { status: scan ? 'partial' : lead.website ? 'unavailable' : 'not_provided', checkedAt: new Date().toISOString(), pagesRead: scan?.pagesRead || [], linkedPages: scan?.linkedPages || [], sourcePages: scan?.sourcePages || [], discoveryOutcomes: scan?.discoveryOutcomes || [], extraPagesStatus: scan?.extraPagesStatus || 'not_requested', industryPlan: plan, presentation: sitePresentation(scan) },
       aiError,
